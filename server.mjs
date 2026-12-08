@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { ROOT, PORT, ZEN_MODEL } from "./lib/env.mjs";
+import { ROOT, PORT } from "./lib/env.mjs";
+import { resolveProvider } from "./lib/llm.mjs";
 import * as store from "./lib/db.mjs";
 import { loadProfile, runScan } from "./scan.mjs";
 import { buildDocuments } from "./lib/docs/build.mjs";
@@ -34,13 +35,15 @@ async function generateDocuments(jobId) {
       if (desc) { job.description = desc; store.setDescription(job.id, desc); }
     } catch { /* score and letter can still use the teaser */ }
   }
-  const docs = await buildDocuments(profile, job, { model: ZEN_MODEL });
+  const provider = resolveProvider();
+  const docs = await buildDocuments(profile, job);
   const check = verifyDocuments(profile, job, docs);
   const cv = renderCv(profile, docs.cv);
   const letter = renderLetter(profile, job, docs.letter);
   const notes = check.violations.join("; ");
-  const cvId = store.saveDocument({ jobId, kind: "cv", text: cv.text, html: cv.html, model: ZEN_MODEL, verifyOk: check.ok, verifyNotes: notes });
-  const letterId = store.saveDocument({ jobId, kind: "cover_letter", text: letter.text, html: letter.html, model: ZEN_MODEL, verifyOk: check.ok, verifyNotes: notes });
+  const modelLabel = `${provider.name}: ${provider.model}`;
+  const cvId = store.saveDocument({ jobId, kind: "cv", text: cv.text, html: cv.html, model: modelLabel, verifyOk: check.ok, verifyNotes: notes });
+  const letterId = store.saveDocument({ jobId, kind: "cover_letter", text: letter.text, html: letter.html, model: modelLabel, verifyOk: check.ok, verifyNotes: notes });
   store.setApplication({ jobId, status: store.getApplication(jobId)?.status || "saved", notes: store.getApplication(jobId)?.notes || "", documentId: cvId });
   return { cvId, letterId, ok: check.ok, violations: check.violations };
 }
@@ -129,7 +132,10 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && path === "/profile") {
-      return html(res, layout({ title: "Profile", body: profilePage({ profile }), active: "/profile", msg, err }));
+      let ai;
+      try { const p = resolveProvider(); ai = { label: p.label, model: p.model }; }
+      catch (e) { ai = { label: "not configured", model: e.message }; }
+      return html(res, layout({ title: "Profile", body: profilePage({ profile, ai }), active: "/profile", msg, err }));
     }
 
     if (req.method === "GET" && /^\/doc\/\d+(\.txt)?$/.test(path)) {

@@ -141,7 +141,7 @@ ${recruiters.map((r) => `<tr>
 </tbody></table>`;
 }
 
-export function profilePage({ profile }) {
+export function profilePage({ profile, ai }) {
   const id = profile.identity;
   return `<h1>Profile</h1>
 <p class="muted">This file is the only source of facts for every CV and cover letter. Edit <code>profile.json</code> to change it.</p>
@@ -151,6 +151,7 @@ ${id.workRights ? "" : '<p class="warn">Work rights are not set. Cover letters w
   <h2>${esc(id.name)}</h2>
   <p>${esc(id.headline)}</p>
   <p class="small">${esc(id.location)} · ${esc(id.phone)} · ${esc(id.email)}</p>
+  <p class="small muted">Documents generated with: ${esc(ai?.label || "unknown")} · ${esc(ai?.model || "")}</p>
   <p class="small">${(id.links || []).map((l) => `${esc(l.label)}${l.public ? "" : " (private)"}`).join(" · ")}</p>
 </div>
 <div class="card">

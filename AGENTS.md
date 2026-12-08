@@ -86,12 +86,22 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
 
 ## LLM
 
-OpenCode **Go**, OpenAI-compatible: `POST https://opencode.ai/inference/go/openai/v1/chat/completions`.
-Required headers: `Authorization: Bearer $ZEN_API_KEY`, `User-Agent: jobsearcher/0.1`, and
-**`x-opencode-session`** — without that header the API returns `MissingSessionID`. The plain
-`https://opencode.ai/inference/openai/v1` base is billed from account balance, not the Go subscription, and will
-return 402. Default model `deepseek-v4.1-flash` (structured output, cheap). Model is env-driven, not hardcoded.
-One call per job returns both the CV and the letter, so they agree. Cache both as `documents`; never re-call on render.
+One interface in `lib/llm.mjs`, six providers, three request shapes. `AI_PROVIDER` selects one and defaults to
+`opencode-go`, so existing setups keep working.
+
+- **openai kind** (opencode-go, openai, openrouter, ollama): `POST {base}/chat/completions` with
+  `response_format: {type:"json_schema"}`. Not every compatible host accepts that field; the client retries once
+  without it and moves the schema instruction into the system prompt.
+- **anthropic kind**: `POST {base}/messages`. There is no structured-output field, so the JSON schema becomes the
+  `input_schema` of a single tool and `tool_choice` forces it. Headers: `x-api-key`, `anthropic-version: 2023-06-01`.
+- **gemini kind**: `POST {base}/models/{model}:generateContent?key=...` with `responseMimeType: application/json`
+  and a converted `responseSchema` — upper-case types, `additionalProperties` stripped.
+
+OpenCode Go specifics: use `https://opencode.ai/inference/go/openai/v1` (the non-`/go` base bills from balance and
+returns 402), send `x-opencode-session` or the API returns `MissingSessionID`, and `ZEN_API_KEY` also falls back to
+`apikey.txt`. Model is env-driven, never hardcoded. One call per job returns both the CV and the letter, so they
+agree; cache both as `documents` and never re-call on render. `node scripts/llm-check.mjs` proves a provider in one
+request.
 
 ## Documents
 

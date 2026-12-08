@@ -153,6 +153,32 @@ summary, and the board is seasonal, so in December it holds very few technology 
 - **jobs.govt.nz** — the public sector board, which would suit Wellington, is closing on 1 February 2027 and has
   stopped accepting new vacancies. Not worth an adapter.
 
+## AI providers
+
+Document generation goes through one interface. The provider is chosen with `AI_PROVIDER`, and each one needs a
+different mechanism to return structured JSON, which is what makes the CV and letter reliable enough to verify:
+
+| Provider | `AI_PROVIDER` | Key | Structured output |
+|---|---|---|---|
+| OpenCode Go (default) | `opencode-go` | `ZEN_API_KEY` | `response_format` |
+| OpenAI | `openai` | `OPENAI_API_KEY` | `response_format` |
+| OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `response_format` |
+| Ollama (local) | `ollama` | none | `response_format`, falls back to prompt-only |
+| Anthropic | `anthropic` | `ANTHROPIC_API_KEY` | forced tool use |
+| Google Gemini | `gemini` | `GEMINI_API_KEY` | `responseSchema` |
+
+`AI_MODEL` names the model for everything except OpenCode Go, which uses `ZEN_MODEL`. `AI_API_KEY` overrides a
+provider's own variable, and `AI_BASE_URL` points an OpenAI-compatible provider at another host.
+
+```powershell
+# switch provider without touching code
+$env:AI_PROVIDER="gemini"; $env:AI_MODEL="gemini-2.5-flash"; $env:GEMINI_API_KEY="..."
+node scripts/llm-check.mjs
+```
+
+`scripts/llm-check.mjs` makes one real structured-output call and prints the provider, model, endpoint and round
+trip, so a bad key or model name fails in seconds rather than inside a CV generation.
+
 ## Commands
 
 | Command | What it does |
