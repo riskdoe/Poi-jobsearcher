@@ -1,0 +1,72 @@
+{
+  "_comment": "Copy this file to profile.json and replace every placeholder. profile.json is gitignored; this example is the tracked template. Bullet ids must be unique and stable: the CV verifier uses them to trace every rewrite back to a real bullet.",
+  "identity": {
+    "name": "Your Name",
+    "headline": "IT Graduate — Support, Service Desk and Junior Development",
+    "location": "Suburb, City 0000",
+    "email": "you@example.com",
+    "phone": "021 000 0000",
+    "workRights": "NZ Citizen",
+    "availability": "2 weeks",
+    "links": [
+      { "label": "LinkedIn", "url": "https://www.linkedin.com/in/your-handle/", "public": true },
+      { "label": "GitHub", "url": "https://github.com/your-handle", "public": true, "note": "Some repositories are private." },
+      { "label": "Personal Git", "url": "https://git.example.com/you", "public": false, "note": "Private projects." }
+    ]
+  },
+  "summary": "One short paragraph about who you are, what you have done and what you are looking for. The model rewrites this per job, but every claim has to come from this file.",
+  "skills": [
+    { "category": "Programming", "items": ["Python", "C++"] },
+    { "category": "Operating systems", "items": ["Windows 10", "Windows 11", "Linux"] },
+    { "category": "Microsoft business", "items": ["Microsoft Office", "Microsoft Teams"] },
+    { "category": "Technical support", "items": ["Troubleshooting", "Problem investigation", "Issue identification", "User support", "Ticket management"] },
+    { "category": "Development tools", "items": ["Git", "GitHub", "Issue tracking"] },
+    { "category": "Other", "items": ["Homelab", "Network traffic analysis", "Testing", "Documentation"] }
+  ],
+  "education": [
+    {
+      "qualification": "Bachelor of Information Technology",
+      "institution": "Your Institution",
+      "location": "City, New Zealand",
+      "completed": "2025",
+      "level": "NZQF Level 7",
+      "credits": 360
+    }
+  ],
+  "experience": [
+    {
+      "id": "example-role",
+      "title": "Job Title",
+      "org": "Employer",
+      "location": "City",
+      "start": "2024-01",
+      "end": null,
+      "bullets": [
+        { "id": "example-role-1", "text": "One real thing you did. Keep it factual: the model may reword it but may not add to it." },
+        { "id": "example-role-2", "text": "Another real thing, with a tool, a system or an outcome named where you can." }
+      ],
+      "achievements": []
+    }
+  ],
+  "projects": [
+    {
+      "id": "example-project",
+      "name": "Project name (year)",
+      "description": "What it does, what you built, which technologies. Keep it under four sentences; it is printed on the CV as-is.",
+      "tech": ["Python"],
+      "public": false,
+      "notes": "Internal only. Never printed, never sent to the model. Use it for why a project is private or what not to say."
+    }
+  ],
+  "preferences": {
+    "locations": ["Wellington", "Lower Hutt", "Upper Hutt", "Petone", "Porirua"],
+    "remoteOk": true,
+    "salaryFloor": null,
+    "excludeTitles": ["Senior", "Lead", "Principal", "Architect", "Manager", "Head of", "Director"],
+    "titles": [
+      "Junior Developer", "Graduate Developer", "Software Developer", "Web Developer",
+      "Full Stack Developer", "Software Engineer", "Test Analyst", "IT Support",
+      "Service Desk Analyst", "Application Support", "Business Analyst"
+    ]
+  }
+}

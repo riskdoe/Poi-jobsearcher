@@ -1,0 +1,179 @@
+# jobsearcher
+
+A personal job-search tool for New Zealand.
+
+It pulls listings from NZ job boards, keeps only the ones I could actually take (Wellington region or remote,
+entry level), scores them against my CV and portfolio, writes a tailored CV and cover letter for the ones worth
+applying to, and tracks what I have applied for.
+
+It runs on my own machine. Nothing is uploaded anywhere, and there is no server to deploy.
+
+---
+
+## Disclaimer
+
+**This project was written with AI assistance.** I decided what it should do, the filtering rules, the document
+policy and what counts as a good result; the code was written with an AI coding agent and checked by running it
+against live listings and reading its output. It is as much a learning exercise as a tool.
+
+**It exists because I have been struggling to find work.** Applying for entry-level IT and development roles
+means reading dozens of listings that do not fit, rewriting the same CV for each one, and losing track of what
+went where. This removes the repetitive part so the time goes into the applications themselves.
+
+**It is a job-search aid, not a replacement for judgement.** Read every CV and cover letter before sending it.
+The app verifies what it writes against a facts-only profile, but it cannot know your circumstances, and a human
+still has to decide whether an application is worth sending.
+
+---
+
+## What it does
+
+- **Pulls listings** from SEEK, with an adapter layer for adding other boards.
+- **Filters** to IT roles reachable from Upper Hutt, Lower Hutt, Petone, Porirua or Wellington, plus New Zealand
+  remote roles. Senior titles and "3+ years" ads are kept but flagged, not deleted.
+- **Scores** each listing against the profile in `profile.json` — matched skills, missing skills, title fit,
+  location fit — and explains the score. No AI in this part, so it is cheap and repeatable.
+- **Writes a CV and a cover letter** for one job in a single AI call, so the two documents agree with each other.
+  The model may select, reorder and reword, but every CV bullet names the profile bullet it came from.
+- **Checks its own work.** A verifier rejects unknown employers, invented numbers, unlisted projects and private
+  links. A flagged draft is stored but marked, with the problems shown before you can treat it as ready.
+- **Tracks applications** through saved → applied → screening → interview → offer, with notes, a next-action
+  date, and stats on reply rates and time to first response.
+- **Lists NZ tech recruiters** so the same listings can be checked against the agencies that advertise them.
+
+## How it works
+
+```
+scan      SEEK search API ──▶ normalise ──▶ IT + location rules ──▶ keyword score ──▶ SQLite
+                                        │
+                                        └──▶ full job description (only for the best new matches)
+
+server    jobs list ──▶ job page ──▶ "Generate CV + cover letter"
+                                        │
+                                        ├──▶ AI call (one, returns both documents)
+                                        ├──▶ fact check against profile.json
+                                        └──▶ stored draft ──▶ print / copy
+```
+
+## Requirements
+
+- **Node.js 24 or newer** (tested on 26.7). SQLite is built into Node, so there are no npm dependencies.
+- **Windows, macOS or Linux.** On Windows the SEEK ad pages are fetched with the built-in `curl.exe`, because the
+  site rejects Node's TLS fingerprint with a 403.
+- **An OpenCode Go API key** for document generation. Everything else works without a key.
+
+## Setup
+
+1. **Get the key in place.** Either create `.env` from the example:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   and set `ZEN_API_KEY=...`, or drop the key into `apikey.txt` in the project root. Both are gitignored.
+
+2. **Fill in your profile.** Copy the example, then replace the placeholders:
+
+   ```powershell
+   Copy-Item profile.example.json profile.json
+   ```
+
+   `profile.json` is the only source of facts for every document: identity, links, skills, education, experience
+   with one bullet per line, projects, target roles and preferred locations. It is gitignored, so your details
+   stay out of the repository.
+
+3. **Pull listings.** This takes about a minute the first time (five searches plus full descriptions for the
+   best new matches):
+
+   ```powershell
+   npm run scan
+   ```
+
+   `npm run scan -- --dry` shows what would be kept without writing to the database.
+
+4. **Start the app.**
+
+   ```powershell
+   npm start
+   ```
+
+   Then open <http://localhost:5175>.
+
+5. **Optional: refresh from the browser.** The **Scan now** button in the header runs a smaller scan.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm start` | Web UI on http://localhost:5175 |
+| `npm run scan` | Fetch, filter, score and store listings |
+| `npm run scan -- --dry` | Same, but print instead of storing |
+| `npm test` | Run the test suite (`node --test`) |
+| `npm run check:publish` | Scan the project files for API keys before making the repo public |
+
+## Configuration
+
+`.env` (all optional except the key):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ZEN_API_KEY` | from `apikey.txt` | OpenCode Go key for CV and cover letter generation |
+| `ZEN_MODEL` | `deepseek-v4.1-flash` | Model used for documents |
+| `ZEN_BASE_URL` | OpenCode Go endpoint | Point at a different OpenAI-compatible API |
+| `PORT` | `5175` | Web UI port |
+| `DB_PATH` | `data/jobs.db` | SQLite database location |
+
+`profile.json`:
+
+| Section | Used for |
+|---|---|
+| `identity` | Name, contact details, work rights, public links |
+| `summary`, `skills`, `education` | CV content and the keyword score |
+| `experience` | CV roles; every bullet needs a stable `id` so the verifier can trace rewrites |
+| `projects` | CV projects; `public: false` means never link it, `notes` is internal and never shown |
+| `preferences` | Search titles, locations (which also widen the local-area filter), and titles to exclude |
+
+Start from `profile.example.json`; the tracked example is safe to read, the real `profile.json` is not tracked.
+
+## What it will not do
+
+- **It never applies for you.** No form submissions, no account actions, no messages to employers. It produces
+  documents; you press apply.
+- **It does not crawl at scale.** One request at a time with a delay, caches what it fetches, and stops on a 403
+  or 429. Personal, local, low volume.
+- **It does not publish itself.** No hosting, no accounts, no telemetry.
+
+## Privacy and keys
+
+- Everything lives in this folder: `profile.json`, `data/jobs.db`, and the generated documents in the database.
+- `profile.json`, `apikey.txt`, `.env`, `data/`, `cvs/` and `portfolio links.txt` are gitignored.
+- `npm run check:publish` reports any file containing something that looks like a key. Run it before pushing
+  anywhere public.
+
+## Known gaps
+
+- **Trade Me Jobs** — the API needs a free developer app and an OAuth token for your own account. Not implemented;
+  the response shape has not been captured yet.
+- **Indeed** — blocks plain HTTP requests. Needs a real browser session, so it is deliberately not on the critical
+  path.
+- **PDF export** — use the browser's print dialog on a document page (the stylesheet is print-ready). No headless
+  PDF generation yet.
+- **Scheduling** — scans run when you press the button or run the command. No daily job yet.
+
+## Layout
+
+```
+server.mjs              web UI and routes
+scan.mjs                the scan pipeline (also a CLI)
+lib/db.mjs              schema and every SQL statement
+lib/sources/            one adapter per job board
+lib/rules.mjs           IT / location / entry-level rules
+lib/score.mjs           keyword scoring against the profile
+lib/docs/               document prompt, fact verifier, renderer
+templates/              server-rendered pages
+profile.json            your facts and preferences
+data/jobs.db            generated database
+test/                   node:test suites
+```
+
+`AGENTS.md` describes the conventions and constraints for anyone (or any agent) changing the code.

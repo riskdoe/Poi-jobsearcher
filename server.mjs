@@ -1,0 +1,171 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { ROOT, PORT, ZEN_MODEL } from "./lib/env.mjs";
+import * as store from "./lib/db.mjs";
+import { loadProfile, runScan } from "./scan.mjs";
+import { buildDocuments } from "./lib/docs/build.mjs";
+import { verifyDocuments } from "./lib/docs/verify.mjs";
+import { renderCv, renderLetter } from "./lib/docs/render.mjs";
+import { fetchSeekAd } from "./lib/sources/seek.mjs";
+import { scoreJob } from "./lib/score.mjs";
+import seedRecruiters from "./lib/recruiters.mjs";
+import { layout } from "./templates/layout.mjs";
+import { jobsPage, jobPage, pipelinePage, statsPage, recruitersPage, profilePage } from "./templates/pages.mjs";
+import { docPage } from "./templates/doc.mjs";
+
+store.seedRecruiters(seedRecruiters);
+
+const html = (res, body, status = 200) => { res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(body); };
+const redirect = (res, to) => { res.writeHead(303, { Location: to }); res.end(); };
+
+async function readForm(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  return new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+}
+
+async function generateDocuments(jobId) {
+  const profile = loadProfile();
+  const job = store.getJob(jobId);
+  if (!job) throw new Error("job not found");
+  if (!job.description && job.source === "seek") {
+    try {
+      const desc = await fetchSeekAd(job.url);
+      if (desc) { job.description = desc; store.setDescription(job.id, desc); }
+    } catch { /* score and letter can still use the teaser */ }
+  }
+  const docs = await buildDocuments(profile, job, { model: ZEN_MODEL });
+  const check = verifyDocuments(profile, job, docs);
+  const cv = renderCv(profile, docs.cv);
+  const letter = renderLetter(profile, job, docs.letter);
+  const notes = check.violations.join("; ");
+  const cvId = store.saveDocument({ jobId, kind: "cv", text: cv.text, html: cv.html, model: ZEN_MODEL, verifyOk: check.ok, verifyNotes: notes });
+  const letterId = store.saveDocument({ jobId, kind: "cover_letter", text: letter.text, html: letter.html, model: ZEN_MODEL, verifyOk: check.ok, verifyNotes: notes });
+  store.setApplication({ jobId, status: store.getApplication(jobId)?.status || "saved", notes: store.getApplication(jobId)?.notes || "", documentId: cvId });
+  return { cvId, letterId, ok: check.ok, violations: check.violations };
+}
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  const path = url.pathname;
+  const msg = url.searchParams.get("msg") || "";
+  const err = url.searchParams.get("err") || "";
+  const profile = loadProfile();
+
+  try {
+    if (req.method === "GET" && path === "/public/app.css") {
+      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8" });
+      return res.end(await readFile(ROOT + "/public/app.css", "utf8"));
+    }
+
+    if (req.method === "GET" && path === "/") {
+      const filters = {
+        q: url.searchParams.get("q") || "",
+        arrangement: url.searchParams.get("arrangement") || "",
+        level: url.searchParams.has("level") ? url.searchParams.get("level") : "entry",
+        minScore: Number(url.searchParams.get("minScore") || 0),
+        sort: url.searchParams.get("sort") || "score",
+      };
+      const jobs = store.listJobs(filters);
+      return html(res, layout({ title: "Jobs", body: jobsPage({ jobs, filters, profile }), active: "/", msg, err }));
+    }
+
+    if (req.method === "GET" && path.startsWith("/job/")) {
+      const id = decodeURIComponent(path.slice(5));
+      const job = store.getJob(id);
+      if (!job) return html(res, layout({ title: "Not found", body: "<p class='empty'>That job is no longer in the database.</p>", err }), 404);
+      const docs = store.latestDocuments(id);
+      const cv = docs.find((d) => d.kind === "cv");
+      const violations = cv && !cv.verify_ok ? (cv.verify_notes || "").split("; ").filter(Boolean) : [];
+      return html(res, layout({ title: job.title, body: jobPage({ job, app: store.getApplication(id), docs, violations }), active: "/", msg, err }));
+    }
+
+    if (req.method === "POST" && /^\/job\/[^/]+\/docs$/.test(path)) {
+      const id = decodeURIComponent(path.split("/")[2]);
+      try {
+        const r = await generateDocuments(id);
+        const q = r.ok
+          ? `msg=${encodeURIComponent("Draft ready: CV and cover letter" + " (" + r.cvId + ", " + r.letterId + ")")}`
+          : `msg=${encodeURIComponent("Draft saved but flagged by the fact check - review before sending")}`;
+        return redirect(res, `/job/${encodeURIComponent(id)}?${q}`);
+      } catch (e) {
+        return redirect(res, `/job/${encodeURIComponent(id)}?err=${encodeURIComponent(e.message)}`);
+      }
+    }
+
+    if (req.method === "POST" && /^\/job\/[^/]+\/application$/.test(path)) {
+      const id = decodeURIComponent(path.split("/")[2]);
+      const f = await readForm(req);
+      store.setApplication({
+        jobId: id,
+        status: f.get("status") || "saved",
+        notes: f.get("notes") || "",
+        nextActionAt: f.get("nextActionAt") || null,
+      });
+      return redirect(res, `/job/${encodeURIComponent(id)}?msg=Status saved`);
+    }
+
+    if (req.method === "POST" && /^\/application\/\d+\/status$/.test(path)) {
+      const id = Number(path.split("/")[2]);
+      const f = await readForm(req);
+      const app = store.getApplicationById(id);
+      if (app) store.setApplication({ jobId: app.job_id, status: f.get("status") || app.status, notes: app.notes, nextActionAt: app.next_action_at });
+      return redirect(res, "/pipeline");
+    }
+
+    if (req.method === "GET" && path === "/pipeline") {
+      const rows = store.listApplications();
+      const counts = rows.reduce((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), {});
+      return html(res, layout({ title: "Pipeline", body: pipelinePage({ rows, counts }), active: "/pipeline", msg, err }));
+    }
+
+    if (req.method === "GET" && path === "/stats") {
+      return html(res, layout({ title: "Stats", body: statsPage({ s: store.stats() }), active: "/stats", msg, err }));
+    }
+
+    if (req.method === "GET" && path === "/recruiters") {
+      const recruiters = store.listRecruiters().map((r) => ({ ...r, jobs: store.jobsByCompany(r.name) }));
+      return html(res, layout({ title: "Recruiters", body: recruitersPage({ recruiters }), active: "/recruiters", msg, err }));
+    }
+
+    if (req.method === "GET" && path === "/profile") {
+      return html(res, layout({ title: "Profile", body: profilePage({ profile }), active: "/profile", msg, err }));
+    }
+
+    if (req.method === "GET" && /^\/doc\/\d+(\.txt)?$/.test(path)) {
+      const txt = path.endsWith(".txt");
+      const id = Number(path.slice(5).replace(".txt", ""));
+      const doc = store.getDocument(id);
+      if (!doc) return html(res, layout({ title: "Not found", body: "<p class='empty'>No such document.</p>" }), 404);
+      if (txt) { res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" }); return res.end(doc.text); }
+      const violations = doc.verify_ok ? [] : (doc.verify_notes || "").split("; ").filter(Boolean);
+      return html(res, docPage({ title: `${doc.kind} for ${doc.job_id}`, html: doc.html, model: doc.model, verifyOk: !!doc.verify_ok, violations }));
+    }
+
+    if (req.method === "POST" && path === "/scan") {
+      try {
+        const r = await runScan({ queries: (profile.preferences?.titles || []).slice(0, 5), details: 12 }, () => {});
+        return redirect(res, `/?msg=${encodeURIComponent(`Scanned: ${r.fetched} listings, ${r.kept} kept, ${r.added} new`)}`);
+      } catch (e) {
+        return redirect(res, `/?err=${encodeURIComponent("Scan failed: " + e.message)}`);
+      }
+    }
+
+    if (req.method === "POST" && path === "/rescore") {
+      let n = 0;
+      for (const job of store.allActiveJobs()) {
+        const s = scoreJob(profile, { ...job, is_entry: job.is_entry, is_local: job.is_local, is_remote: job.is_remote });
+        store.setScore(job.id, s.score, s.matched, s.gaps);
+        n++;
+      }
+      return redirect(res, `/profile?msg=${encodeURIComponent(`Re-scored ${n} jobs`)}`);
+    }
+
+    return html(res, layout({ title: "Not found", body: "<p class='empty'>No such page.</p>" }), 404);
+  } catch (e) {
+    console.error(e);
+    return html(res, layout({ title: "Error", body: `<pre class="jd">${e.stack || e.message}</pre>` }), 500);
+  }
+});
+
+server.listen(PORT, () => console.log(`jobsearcher on http://localhost:${PORT}`));

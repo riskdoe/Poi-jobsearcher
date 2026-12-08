@@ -1,0 +1,90 @@
+# jobsearcher — agent guide
+
+Personal NZ job-search app for a single user. Not multi-tenant, not deployed.
+Node 26, no framework, built-in `node:sqlite`, server-rendered HTML. Runs on this Windows machine.
+
+## Commands
+
+- `node server.mjs` — web UI on http://localhost:5175 (PORT to change)
+- `node scan.mjs` — fetch, filter, score, store. Flags: `--dry`, `--pages=`, `--details=`, `--queries=a,b`, `--where=`, `--max-age=`
+- `node --test` — tests
+- `node scripts/dbcheck.mjs` / `node scripts/list.mjs` — inspect the database quickly
+- No build step, no bundler, no TypeScript. `playwright` is the only dependency worth adding, and only for
+  Indeed/PDF. Anything else needs a stated reason the stdlib cannot do it.
+
+## Layout
+
+`server.mjs` routes and HTML responses. `lib/db.mjs` is the only place SQL lives. `lib/sources/*` one file per
+board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions — keep them pure and tested.
+`lib/docs/*` builds, verifies and renders the CV and cover letter. `templates/*.mjs` are template functions
+(plain template literals, auto-escaped through `esc`), `public/app.css` the stylesheet.
+`profile.json` is data, not code, and is never committed. `data/jobs.db` is generated.
+
+## Non-negotiable rules
+
+1. **Facts only in documents.** `profile.json` is the single source of truth. The LLM may select, reorder and
+   reword; it may never add an employer, date, title, technology, metric, or a claim about the hiring company the
+   ad does not support. Every CV bullet must name the profile bullet it rewrites in `src`.
+   `lib/docs/verify.mjs` decides. A flagged document is still stored, marked `verify_ok = 0`, and the UI shows the
+   violations as "fix before sending" — never silently pass a flagged draft as ready.
+2. **Never auto-submit anything.** No POST to a job board, no form fills, no account actions. Generate documents;
+   the user applies manually and the app records the status.
+3. **Polite fetching.** One request at a time per source, >= 1.2s between requests, cache job descriptions in the
+   database, stop on 403/429 instead of retrying. Personal, local, low volume. No public deploy, no
+   redistribution of scraped data, no bulk crawlers.
+4. **Adapters normalise, never leak shape.** Every source returns the job row shape built in
+   `lib/normalise.mjs`. If a board changes, fix the adapter; never add source-specific columns.
+5. **Filters are rules, not vibes.** `lib/rules.mjs` decides: IT role, Wellington region or remote, entry level.
+   Location must survive the Auckland trap — "Mount Wellington, Auckland" is not Wellington; a named non-Wellington
+   region wins. Seniority is a flag (`is_entry`), not a delete: the UI filters, the database keeps.
+6. **Personal data and secrets stay local.** `ZEN_API_KEY` from `.env` or `apikey.txt`; Trade Me OAuth vars
+   when they exist. `profile.json` holds real personal details and is gitignored; `profile.example.json` is the
+   tracked template. `.env`, `apikey.txt`, `data/`, `cvs/` are gitignored too.
+
+## Sources (verified 2026-12-08)
+
+- **SEEK search** — `GET https://nz.seek.com/api/jobsearch/v5/search?siteKey=NZ-Main&sourcesystem=houston&keywords=..&where=All+New+Zealand&page=1&pagesize=100[&workarrangement=1|2|3]`
+  with a browser UA and `Referer: https://www.seek.co.nz/`. Normal `fetch` works. `1` on-site, `2` hybrid,
+  `3` remote. Fields: `totalCount`, `data[].{id,title,advertiser.description,locations[].label,workTypes[],workArrangements.displayText,salaryLabel,listingDate,teaser,bulletPoints[]}`.
+  Paginate with `page`; `pagesize` 100 works.
+- **SEEK ad page** — `https://nz.seek.com/job/<id>`. **Node's fetch gets 403** (TLS fingerprint); `curl.exe`
+  gets 200. `fetchSeekAd` therefore shells out to curl, with a fetch fallback. The ad body lives in the element
+  carrying `data-automation="jobAdDetails"`; `extractSeekAd` pulls it out and strips tags. No JSON-LD JobPosting.
+- **Trade Me Jobs** — `GET https://api.trademe.co.nz/v1/Search/Jobs.json` needs OAuth 1.0a with the user's own
+  token; returns 401 without it. Not implemented yet: do not guess the response shape, capture it first.
+- **Indeed** — 403 to plain HTTP including `/m/jobs`. Playwright with a persistent profile only, and it must fail
+  soft (log in `scan_runs`, never throw).
+- **Recruiters** — RCSA member directory plus a hand-maintained seed in `lib/recruiters.mjs`. Verified URLs only.
+
+## LLM
+
+OpenCode **Go**, OpenAI-compatible: `POST https://opencode.ai/inference/go/openai/v1/chat/completions`.
+Required headers: `Authorization: Bearer $ZEN_API_KEY`, `User-Agent: jobsearcher/0.1`, and
+**`x-opencode-session`** — without that header the API returns `MissingSessionID`. The plain
+`https://opencode.ai/inference/openai/v1` base is billed from account balance, not the Go subscription, and will
+return 402. Default model `deepseek-v4.1-flash` (structured output, cheap). Model is env-driven, not hardcoded.
+One call per job returns both the CV and the letter, so they agree. Cache both as `documents`; never re-call on render.
+
+## Documents
+
+- `{cv, letter}` JSON only. Rendering to HTML is deterministic (`lib/docs/render.mjs`); the model never emits HTML.
+- Stored in `documents` (`kind = 'cv' | 'cover_letter'`) with `text` (paste into application forms) and `html`
+  (print/PDF). Regenerating writes new rows for both.
+- Cover letter is NZ convention: 150-420 words, 3-4 paragraphs, role title and reference up front, one specific
+  reason for this employer from the ad, one or two proof points, no salary, NZ English, no "To Whom It May
+  Concern" when the ad names someone. Sign-off is rendered by the app, not by the model.
+- Never mention work rights unless `identity.workRights` is set. Never link a `public: false` profile or project.
+- `cv.projects` picks at most three project ids; rendering uses the choice and falls back to all. Project `notes`
+  are internal and are stripped before the model sees anything — they must never reach a document.
+- Never write repository visibility, "private", release status or publish caveats into a CV or letter.
+
+## Testing
+
+Pure modules get `node:test` coverage. No test may hit the network; captured shapes go in `test/fixtures/`.
+Minimum per change: normalise (source shape), rules (accept and reject cases), score ordering, and the verifier
+rejecting a fabricated bullet or number.
+
+## Style
+
+Plain ESM `.mjs`. No classes unless stateful. No ORM, no query builder, no template engine. SQL only in
+`lib/db.mjs`. Comment only the why the code cannot show. `shortcut:` comments mark known limits.
