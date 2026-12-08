@@ -80,6 +80,8 @@ One call per job returns both the CV and the letter, so they agree. Cache both a
 - `cv.projects` picks at most three project ids; rendering uses the choice and falls back to all. Project `notes`
   are internal and are stripped before the model sees anything — they must never reach a document.
 - Never write repository visibility, "private", release status or publish caveats into a CV or letter.
+- No em dashes or en dashes in generated documents (they read as machine-written). The prompt asks for it and
+  `tidyDashes` in the renderer enforces it, so the guarantee does not depend on the model obeying.
 
 ## Testing
 
