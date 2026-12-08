@@ -56,9 +56,17 @@ const server = createServer(async (req, res) => {
   const profile = loadProfile();
 
   try {
-    if (req.method === "GET" && path === "/public/app.css") {
-      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8" });
-      return res.end(await readFile(ROOT + "/public/app.css", "utf8"));
+    if (req.method === "GET" && path.startsWith("/public/")) {
+      const name = path.slice("/public/".length);
+      if (!/^[a-z0-9._-]+$/i.test(name)) return html(res, layout({ title: "Not found", body: "<p class='empty'>No such file.</p>" }), 404);
+      try {
+        const body = await readFile(ROOT + "/public/" + name);
+        const type = name.endsWith(".css") ? "text/css; charset=utf-8"
+          : name.endsWith(".svg") ? "image/svg+xml"
+          : "application/octet-stream";
+        res.writeHead(200, { "Content-Type": type, "Cache-Control": "public, max-age=3600" });
+        return res.end(body);
+      } catch { /* fall through to 404 */ }
     }
 
     if (req.method === "GET" && path === "/") {

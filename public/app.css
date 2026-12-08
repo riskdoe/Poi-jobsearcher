@@ -4,7 +4,9 @@ body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui
 a { color: var(--acc); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .top { display:flex; align-items:center; gap:18px; padding:12px 20px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
-.brand { font-weight:700; letter-spacing:-.02em; color:var(--ink); font-size:18px; }
+.brand { display:inline-flex; align-items:center; gap:9px; font-weight:700; letter-spacing:-.02em; color:var(--ink); font-size:18px; }
+.brand:hover { text-decoration:none; }
+.brandmark { display:block; border-radius:6px; flex:none; }
 .top nav { display:flex; gap:14px; flex-wrap:wrap; }
 .top nav a { color:var(--mut); font-size:15px; padding:4px 0; }
 .top nav a.on { color:var(--ink); border-bottom:2px solid var(--acc); }
@@ -26,7 +28,9 @@ input, select, textarea, button { font:inherit; padding:8px 10px; border:1px sol
 input[type=search] { min-width:220px; }
 button { cursor:pointer; background:var(--acc); color:#fff; border-color:var(--acc); }
 button.ghost { background:#fff; color:var(--ink); border-color:var(--line); }
-table.jobs { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+/* Wide data tables scroll inside their own box instead of pushing the page sideways. */
+.tablewrap { overflow-x:auto; border-radius:10px; }
+table.jobs { width:100%; min-width:620px; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
 table.jobs th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mut); padding:10px 12px; border-bottom:1px solid var(--line); }
 table.jobs td { padding:12px; border-bottom:1px solid #eef1f5; vertical-align:top; font-size:14px; }
 table.jobs tr:last-child td { border-bottom:0; }
@@ -50,7 +54,20 @@ table.jobs tr:last-child td { border-bottom:0; }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
 .cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
 .cards .card h2 { font-size:28px; margin:0; }
-@media (max-width: 760px) { .grid2, .cards { grid-template-columns:1fr; } }
+@media (max-width: 760px) {
+  .grid2, .cards { grid-template-columns:1fr; }
+  table.jobs { min-width:560px; }
+}
+
+/* Phone: brand and Scan now on one row, navigation on the next; document bar stacks the same way. */
+@media (max-width: 640px) {
+  .top { gap:10px; padding:10px 14px; }
+  .top nav { order:3; flex-basis:100%; gap:16px; }
+  .top form { margin-left:auto; }
+  .docbar { padding:10px 14px; }
+  .docbar .brand { flex-basis:100%; }
+  .docbar .docstatus { flex-basis:100%; white-space:normal; }
+}
 pre.jd { white-space:pre-wrap; font:15px/1.55 system-ui, sans-serif; background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; max-height:70vh; overflow:auto; }
 .empty { padding:40px; text-align:center; color:var(--mut); background:#fff; border:1px dashed var(--line); border-radius:10px; }
 ul.skills { margin:0; padding-left:18px; font-size:14px; }
@@ -61,6 +78,9 @@ hr { border:0; border-top:1px solid var(--line); margin:14px 0; }
 /* documents */
 .docbody { background:#fff; }
 .docbar { display:flex; gap:14px; align-items:center; padding:10px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; }
+.docbar .brand { margin-right:auto; font-size:17px; }
+.docbar { flex-wrap:wrap; row-gap:8px; }
+.docbar .docstatus { white-space:nowrap; }
 .doc { max-width:800px; margin:24px auto 60px; padding:0 24px; }
 .doc h1 { font-size:28px; margin:0; letter-spacing:-.01em; }
 .doc .headline { font-weight:600; color:#333; margin:4px 0; }
