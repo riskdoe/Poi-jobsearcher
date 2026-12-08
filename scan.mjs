@@ -38,6 +38,15 @@ const SOURCES = {
     detail: (job) => fetchTradeMeListing(job.source_id),
     collect: (args, log) => collectTradeMe(args, log),
   },
+  indeed: {
+    configured: () => true,
+    // Heavy: a real Chrome per run. Opened lazily so SEEK-only scans never pay for it.
+    async open(args, log) {
+      const { openIndeed } = await import("./lib/sources/indeed.mjs");
+      const s = await openIndeed({ log });
+      return { collect: (a) => s.collect(a, log), detail: s.detail, close: s.close };
+    },
+  },
 };
 
 function parseArgs(argv) {
@@ -70,8 +79,12 @@ export async function runScan(opts = {}, log = console.log) {
     const runStarted = new Date().toISOString();
     const runId = dry ? 0 : store.startScan(source);
     const cutoff = new Date(Date.now() - maxAgeDays * 864e5).toISOString();
+    let session = null;
     try {
-      const found = await SOURCES[source].collect({ queries, where, pages, rows: 100 }, log);
+      session = (await SOURCES[source].open?.({}, log)) || null;
+      const collect = session?.collect ?? SOURCES[source].collect;
+      const fetchDetail = session?.detail ?? SOURCES[source].detail;
+      const found = await collect({ queries, where, pages, rows: 100 }, log);
 
       const kept = [];
       for (const job of found) {
@@ -85,13 +98,15 @@ export async function runScan(opts = {}, log = console.log) {
 
       // Full descriptions are the expensive part: only the best-scoring matches that lack one.
       kept.sort((a, b) => b.score - a.score);
+      // A browser page load per job is slower than an API call, so Indeed gets a tighter cap.
+      const detailCap = source === "indeed" ? Math.min(details, 15) : details;
       let fetched = 0;
       for (const job of kept) {
-        if (fetched >= details) break;
+        if (fetched >= detailCap) break;
         const existing = dry ? null : store.getJob(job.id);
         if (existing?.description) continue;
         try {
-          const desc = await SOURCES[source].detail(job);
+          const desc = await fetchDetail(job);
           if (desc) {
             job.description = desc;
             Object.assign(job, scoreJob(profile, job));
@@ -125,6 +140,8 @@ export async function runScan(opts = {}, log = console.log) {
       if (!dry) store.finishScan(runId, { error: e.message });
       summary.perSource[source] = { error: e.message };
       log(`  ${source} failed: ${e.message}`);
+    } finally {
+      if (session) await session.close().catch(() => {});
     }
   }
 

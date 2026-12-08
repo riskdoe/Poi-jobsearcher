@@ -4,11 +4,16 @@
   "private": true,
   "type": "module",
   "description": "Personal NZ job search: pull listings, tailor CV + cover letter, track applications",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.mjs",
     "scan": "node scan.mjs",
     "test": "node --test",
     "check:publish": "node scripts/check-publish.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
   }
 }

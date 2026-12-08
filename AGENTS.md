@@ -59,8 +59,14 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
   from `/v1/Listing/{id}.json` (`Body`). `TRADEME_BASE_URL` switches to `https://api.tmsandbox.co.nz`.
   `normaliseTradeMe` reads every field defensively because the shape is only loosely documented;
   `node scripts/trademe-check.mjs` prints a real response, so tighten field names from that rather than guessing.
-- **Indeed** — 403 to plain HTTP including `/m/jobs`. Playwright with a persistent profile only, and it must fail
-  soft (log in `scan_runs`, never throw).
+- **Indeed** — 403 to plain HTTP including `/m/jobs`, and 403 to Playwright's bundled Chromium. **A real Chrome
+  channel passes** (`launchPersistentContext`, `channel: "chrome"`, profile in `data/indeed-profile`), including
+  headless. Cloudflare sometimes returns "Additional Verification Required": retry once, then fail soft with the
+  `scripts/indeed-login.mjs` instruction — never throw out of the scan loop.
+  The `window.mosaic` payloads carry no results, so extraction is DOM-based and selector-driven:
+  `[data-jk]` cards, `[data-testid='company-name']`, `[data-testid='text-location']` (carries "Remote in ..." /
+  "Hybrid work in ..."), salary from a `$` line in the card text, and `[data-testid='viewjob-job-content']` on
+  `/viewjob?jk=<id>` for the ad (strip the header up to "Full job description").
 - **Recruiters** — RCSA member directory plus a hand-maintained seed in `lib/recruiters.mjs`. Verified URLs only.
 
 ## LLM

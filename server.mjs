@@ -144,7 +144,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && path === "/scan") {
       try {
-        const r = await runScan({ queries: (profile.preferences?.titles || []).slice(0, 5), details: 12 }, () => {});
+        const r = await runScan({ queries: (profile.preferences?.titles || []).slice(0, 5), details: 6 }, () => {});
         return redirect(res, `/?msg=${encodeURIComponent(`Scanned: ${r.fetched} listings, ${r.kept} kept, ${r.added} new`)}`);
       } catch (e) {
         return redirect(res, `/?err=${encodeURIComponent("Scan failed: " + e.message)}`);

@@ -122,6 +122,19 @@ Trade Me has no anonymous access. It needs credentials for your own account:
    changed response shape is obvious straight away.
 5. `npm run scan` now includes Trade Me. Any source without credentials is skipped with a note, never an error.
 
+### Indeed
+
+Indeed refuses plain HTTP requests and Playwright's bundled Chromium, but accepts the real Chrome channel.
+
+- One browser per scan, reusing a profile in `data/indeed-profile`, so cookies survive between runs.
+- If a scan reports that Indeed blocked the request, run `node scripts/indeed-login.mjs`, clear the check once in
+  the window that opens, and scan again. The profile keeps the result.
+- `INDEED_HEADLESS=false` watches the browser work, which is the fastest way to see what changed when Indeed
+  updates its page.
+- Each listing description is a full page load, so a scan caps them at 15 (12 from the browser button). Listings
+  without a description are still scored from their card.
+- `node scripts/indeed-check.mjs` proves the selectors still work and prints the parsed cards.
+
 ## Commands
 
 | Command | What it does |
@@ -179,8 +192,8 @@ Start from `profile.example.json`; the tracked example is safe to read, the real
 - **Trade Me Jobs** — the adapter is written and the OAuth signing is tested against the specification, but it has
   not made a real call yet: that needs your account's token. Registration now goes through Trade Me approval, so
   the Sandbox environment is available for testing while that is pending.
-- **Indeed** — blocks plain HTTP requests. Needs a real browser session, so it is deliberately not on the critical
-  path.
+- **Indeed** — built and working, but it is the slow one: a real Chrome page per query and per job description,
+  because Indeed serves nothing to plain HTTP. See the setup note above.
 - **PDF export** — use the browser's print dialog on a document page (the stylesheet is print-ready). No headless
   PDF generation yet.
 - **Scheduling** — scans run when you press the button or run the command. No daily job yet.
