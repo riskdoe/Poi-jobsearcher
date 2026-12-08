@@ -58,20 +58,26 @@ server    jobs list ──▶ job page ──▶ "Generate CV + cover letter"
 
 ## Requirements
 
-- **Node.js 24 or newer** (tested on 26.7). SQLite is built into Node, so there are no npm dependencies.
+- **Node.js 24 or newer** (tested on 26.7). SQLite is built into Node, so the only npm dependency is
+  `playwright`, and only for Indeed and Student Job Search.
+- **Chrome installed** for those two sources, which drive the real Chrome channel. SEEK, LinkedIn and Trade Me need
+  no browser.
 - **Windows, macOS or Linux.** On Windows the SEEK ad pages are fetched with the built-in `curl.exe`, because the
   site rejects Node's TLS fingerprint with a 403.
-- **An OpenCode Go API key** for document generation. Everything else works without a key.
+- **One AI provider key** for document generation, chosen from the table below. Scanning, scoring, filtering and
+  tracking all work without a key.
 
 ## Setup
 
-1. **Get the key in place.** Either create `.env` from the example:
+1. **Get an AI key in place.** Create `.env` from the example:
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-   and set `ZEN_API_KEY=...`, or drop the key into `apikey.txt` in the project root. Both are gitignored.
+   The default provider is OpenCode Go: set `ZEN_API_KEY=...`, or drop the key into `apikey.txt` in the project
+   root. Both are gitignored. For any other provider set `AI_PROVIDER` and `AI_MODEL` as shown under
+   [AI providers](#ai-providers).
 
 2. **Fill in your profile.** Copy the example, then replace the placeholders:
 
@@ -83,8 +89,7 @@ server    jobs list ──▶ job page ──▶ "Generate CV + cover letter"
    with one bullet per line, projects, target roles and preferred locations. It is gitignored, so your details
    stay out of the repository.
 
-3. **Pull listings.** This takes about a minute the first time (five searches plus full descriptions for the
-   best new matches):
+3. **Pull listings.** About a minute for SEEK alone, roughly two across every configured source:
 
    ```powershell
    npm run scan
@@ -195,6 +200,10 @@ trip, so a bad key or model name fails in seconds rather than inside a CV genera
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `AI_PROVIDER` | `opencode-go` | Which AI provider writes documents: `opencode-go`, `openai`, `openrouter`, `ollama`, `anthropic`, `gemini` |
+| `AI_MODEL` | — | Model name for every provider except `opencode-go`, which uses `ZEN_MODEL` |
+| `AI_API_KEY` | — | One key for whichever provider is selected, instead of the per-provider variable |
+| `AI_BASE_URL` | — | Point an OpenAI-compatible provider at another host |
 | `ZEN_API_KEY` | from `apikey.txt` | OpenCode Go key for CV and cover letter generation |
 | `ZEN_MODEL` | `deepseek-v4.1-flash` | Model used for documents |
 | `ZEN_BASE_URL` | OpenCode Go endpoint | Point at a different OpenAI-compatible API |
