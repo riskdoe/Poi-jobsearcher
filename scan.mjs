@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { ROOT } from "./lib/env.mjs";
 import { searchSeek, fetchSeekAd, sleep } from "./lib/sources/seek.mjs";
 import { collectTradeMe, fetchTradeMeListing, trademeConfigured } from "./lib/sources/trademe.mjs";
+import { collectLinkedIn, fetchLinkedInDescription } from "./lib/sources/linkedin.mjs";
 import { seekJob } from "./lib/normalise.mjs";
 import { classify } from "./lib/rules.mjs";
 import { scoreJob } from "./lib/score.mjs";
@@ -37,6 +38,19 @@ const SOURCES = {
     configured: trademeConfigured,
     detail: (job) => fetchTradeMeListing(job.source_id),
     collect: (args, log) => collectTradeMe(args, log),
+  },
+  linkedin: {
+    configured: () => true,
+    detail: (job) => fetchLinkedInDescription(job),
+    collect: (args, log) => collectLinkedIn(args, log),
+  },
+  sjs: {
+    configured: () => true,
+    async open(args, log) {
+      const { openSjs } = await import("./lib/sources/sjs.mjs");
+      const s = await openSjs({ log });
+      return { collect: (a) => s.collect(a, log), detail: null, close: s.close };
+    },
   },
   indeed: {
     configured: () => true,
@@ -102,7 +116,7 @@ export async function runScan(opts = {}, log = console.log) {
       const detailCap = source === "indeed" ? Math.min(details, 15) : details;
       let fetched = 0;
       for (const job of kept) {
-        if (fetched >= detailCap) break;
+        if (!fetchDetail || fetched >= detailCap) break;
         const existing = dry ? null : store.getJob(job.id);
         if (existing?.description) continue;
         try {

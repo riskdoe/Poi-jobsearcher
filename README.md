@@ -28,8 +28,8 @@ still has to decide whether an application is worth sending.
 
 ## What it does
 
-- **Pulls listings** from SEEK, and from Trade Me Jobs once you add your own API credentials. The adapter layer
-  keeps the boards separate so one breaking cannot take the other down.
+- **Pulls listings** from SEEK, LinkedIn, Indeed and Student Job Search, and from Trade Me Jobs once you add your
+  own API credentials. The adapter layer keeps the boards separate so one breaking cannot take the other down.
 - **Filters** to IT roles reachable from Upper Hutt, Lower Hutt, Petone, Porirua or Wellington, plus New Zealand
   remote roles. Senior titles and "3+ years" ads are kept but flagged, not deleted.
 - **Scores** each listing against the profile in `profile.json` — matched skills, missing skills, title fit,
@@ -135,6 +135,24 @@ Indeed refuses plain HTTP requests and Playwright's bundled Chromium, but accept
   without a description are still scored from their card.
 - `node scripts/indeed-check.mjs` proves the selectors still work and prints the parsed cards.
 
+### LinkedIn
+
+No login and no browser: the public jobs endpoint returns ten cards per request and paginates with `start=10`.
+It rate-limits aggressively (429 after two quick queries), so the adapter caps itself at three searches spaced six
+seconds apart and keeps whatever it already collected. Full ad text is readable on the job page.
+
+### Student Job Search
+
+Student and graduate roles, Wellington filtered through the site's own `location=` parameter. It is a Next.js app
+that signs its catalogue calls with short-lived AWS credentials, so the adapter drives the page and reads the
+response rather than calling the API. Two limits worth knowing: the ad body is behind a login, so scoring uses the
+summary, and the board is seasonal, so in December it holds very few technology listings.
+
+### Not added
+
+- **jobs.govt.nz** — the public sector board, which would suit Wellington, is closing on 1 February 2027 and has
+  stopped accepting new vacancies. Not worth an adapter.
+
 ## Commands
 
 | Command | What it does |
@@ -194,6 +212,8 @@ Start from `profile.example.json`; the tracked example is safe to read, the real
   the Sandbox environment is available for testing while that is pending.
 - **Indeed** — built and working, but it is the slow one: a real Chrome page per query and per job description,
   because Indeed serves nothing to plain HTTP. See the setup note above.
+- **SJS descriptions** — the full ad is behind a login, so those listings are scored from the summary only.
+- **jobs.govt.nz** — not added; the site closes on 1 February 2027.
 - **PDF export** — use the browser's print dialog on a document page (the stylesheet is print-ready). No headless
   PDF generation yet.
 - **Scheduling** — scans run when you press the button or run the command. No daily job yet.

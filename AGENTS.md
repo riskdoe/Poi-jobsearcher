@@ -67,6 +67,21 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
   `[data-jk]` cards, `[data-testid='company-name']`, `[data-testid='text-location']` (carries "Remote in ..." /
   "Hybrid work in ..."), salary from a `$` line in the card text, and `[data-testid='viewjob-job-content']` on
   `/viewjob?jk=<id>` for the ad (strip the header up to "Full job description").
+- **LinkedIn** — plain `fetch` works, no browser, no login:
+  `GET https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=..&location=..&start=0` returns
+  an HTML fragment of `<li>` cards (10 per page, `start` steps by 10 — despite the name it is a search, not
+  "more"). Fields: `data-entity-urn` for the id, `base-search-card__title`, `base-search-card__subtitle`,
+  `job-search-card__location`, `job-search-card__listdate[datetime]`. The ad is at
+  `/jobs/view/<id>` inside `description__text`. **Rate limited: 429 after ~2 rapid queries** — cap the query set,
+  space calls 6s, and return partial results on 429 rather than failing the source.
+- **Student Job Search** — `student.sjs.co.nz`. Next.js app whose catalogue API
+  (`…execute-api.ap-southeast-2.amazonaws.com/prod/jobs?resource=catalogue`) is **AWS SigV4-signed with short-lived
+  STS credentials**, so it cannot be replayed from Node. Drive `https://student.sjs.co.nz/jobs?location=Wellington&q=developer`
+  in Playwright and capture the `resource=catalogue` response; a fresh page per query is required because
+  client-side routing does not refetch. Search is **literal**: "developer" works, "junior developer" returns
+  nothing, so use single terms. Items carry `uuid`, `publicSlug`, `businessName`, `regionName`, `payMin/Max`,
+  `classificationTitle`. The ad body is behind a login, so `summary` is all there is.
+- **jobs.govt.nz** — deliberately not implemented: the site stops publishing vacancies and closes on 1 Feb 2027.
 - **Recruiters** — RCSA member directory plus a hand-maintained seed in `lib/recruiters.mjs`. Verified URLs only.
 
 ## LLM

@@ -29,6 +29,17 @@ test("non-IT roles are marked out of scope", () => {
   assert.equal(d.is_it, true);
 });
 
+test("support means IT support, not support work", () => {
+  const care = classify({ ...base, title: "Youth Support Worker", location: "Rongotai, Wellington", classification: "Community Services" });
+  assert.equal(care.is_it, false);
+  const it = classify({ ...base, title: "IT Support Technician", location: "Wellington", classification: "" });
+  assert.equal(it.is_it, true);
+  const desk = classify({ ...base, title: "Service Desk Analyst", location: "Wellington", classification: "" });
+  assert.equal(desk.is_it, true);
+  const app = classify({ ...base, title: "Application Support Analyst", location: "Wellington", classification: "" });
+  assert.equal(app.is_it, true);
+});
+
 test("locations from the profile widen the local area", () => {
   const job = { ...base, title: "Software Developer", location: "Masterton, Wairarapa", description: "" };
   assert.equal(classify(job).is_local, false);
