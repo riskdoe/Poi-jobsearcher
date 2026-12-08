@@ -28,7 +28,8 @@ still has to decide whether an application is worth sending.
 
 ## What it does
 
-- **Pulls listings** from SEEK, with an adapter layer for adding other boards.
+- **Pulls listings** from SEEK, and from Trade Me Jobs once you add your own API credentials. The adapter layer
+  keeps the boards separate so one breaking cannot take the other down.
 - **Filters** to IT roles reachable from Upper Hutt, Lower Hutt, Petone, Porirua or Wellington, plus New Zealand
   remote roles. Senior titles and "3+ years" ads are kept but flagged, not deleted.
 - **Scores** each listing against the profile in `profile.json` — matched skills, missing skills, title fit,
@@ -101,6 +102,26 @@ server    jobs list ──▶ job page ──▶ "Generate CV + cover letter"
 
 5. **Optional: refresh from the browser.** The **Scan now** button in the header runs a smaller scan.
 
+### Trade Me Jobs
+
+Trade Me has no anonymous access. It needs credentials for your own account:
+
+1. Register a developer application at <https://www.trademe.co.nz/MyTradeMe/Api/MyApplications.aspx>.
+   You get a **consumer key** and **consumer secret**.
+2. Open <https://developer.trademe.co.nz/api-overview/authentication> and use the **Generate an access token**
+   form: paste the key and secret, choose Production (or Sandbox while approval is pending), tick
+   `MyTradeMeRead`, and sign in. It returns a **token** and **token secret** immediately.
+3. Put all four values in `.env`.
+4. Verify it:
+
+   ```powershell
+   node scripts/trademe-check.mjs
+   ```
+
+   This makes one real search and prints the raw response, the normalised job and a listing description, so a
+   changed response shape is obvious straight away.
+5. `npm run scan` now includes Trade Me. Any source without credentials is skipped with a note, never an error.
+
 ## Commands
 
 | Command | What it does |
@@ -120,6 +141,9 @@ server    jobs list ──▶ job page ──▶ "Generate CV + cover letter"
 | `ZEN_API_KEY` | from `apikey.txt` | OpenCode Go key for CV and cover letter generation |
 | `ZEN_MODEL` | `deepseek-v4.1-flash` | Model used for documents |
 | `ZEN_BASE_URL` | OpenCode Go endpoint | Point at a different OpenAI-compatible API |
+| `TRADEME_CONSUMER_KEY` / `_SECRET` | empty | Trade Me developer application |
+| `TRADEME_TOKEN` / `_SECRET` | empty | OAuth token for your own Trade Me account |
+| `TRADEME_BASE_URL` | `api.trademe.co.nz` | Set to `https://api.tmsandbox.co.nz` while an app is pending |
 | `PORT` | `5175` | Web UI port |
 | `DB_PATH` | `data/jobs.db` | SQLite database location |
 
@@ -152,8 +176,9 @@ Start from `profile.example.json`; the tracked example is safe to read, the real
 
 ## Known gaps
 
-- **Trade Me Jobs** — the API needs a free developer app and an OAuth token for your own account. Not implemented;
-  the response shape has not been captured yet.
+- **Trade Me Jobs** — the adapter is written and the OAuth signing is tested against the specification, but it has
+  not made a real call yet: that needs your account's token. Registration now goes through Trade Me approval, so
+  the Sandbox environment is available for testing while that is pending.
 - **Indeed** — blocks plain HTTP requests. Needs a real browser session, so it is deliberately not on the critical
   path.
 - **PDF export** — use the browser's print dialog on a document page (the stylesheet is print-ready). No headless

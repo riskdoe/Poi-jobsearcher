@@ -53,8 +53,12 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
 - **SEEK ad page** — `https://nz.seek.com/job/<id>`. **Node's fetch gets 403** (TLS fingerprint); `curl.exe`
   gets 200. `fetchSeekAd` therefore shells out to curl, with a fetch fallback. The ad body lives in the element
   carrying `data-automation="jobAdDetails"`; `extractSeekAd` pulls it out and strips tags. No JSON-LD JobPosting.
-- **Trade Me Jobs** — `GET https://api.trademe.co.nz/v1/Search/Jobs.json` needs OAuth 1.0a with the user's own
-  token; returns 401 without it. Not implemented yet: do not guess the response shape, capture it first.
+- **Trade Me Jobs** — `GET https://api.trademe.co.nz/v1/Search/Jobs.json`, OAuth 1.0a HMAC-SHA1 with the user's
+  own token (401 without). Params: `search_string`, `rows` (max 500 authenticated), `page`, `sort_order=ExpiryDesc`
+  for newest, `region` (jobs region id), `salary_min/max`, `date_from`. Dates arrive as `/Date(ms)/`. Detail comes
+  from `/v1/Listing/{id}.json` (`Body`). `TRADEME_BASE_URL` switches to `https://api.tmsandbox.co.nz`.
+  `normaliseTradeMe` reads every field defensively because the shape is only loosely documented;
+  `node scripts/trademe-check.mjs` prints a real response, so tighten field names from that rather than guessing.
 - **Indeed** — 403 to plain HTTP including `/m/jobs`. Playwright with a persistent profile only, and it must fail
   soft (log in `scan_runs`, never throw).
 - **Recruiters** — RCSA member directory plus a hand-maintained seed in `lib/recruiters.mjs`. Verified URLs only.
