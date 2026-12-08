@@ -25,8 +25,11 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
 1. **Facts only in documents.** `profile.json` is the single source of truth. The LLM may select, reorder and
    reword; it may never add an employer, date, title, technology, metric, or a claim about the hiring company the
    ad does not support. Every CV bullet must name the profile bullet it rewrites in `src`.
-   `lib/docs/verify.mjs` decides. A flagged document is still stored, marked `verify_ok = 0`, and the UI shows the
-   violations as "fix before sending" — never silently pass a flagged draft as ready.
+   `lib/docs/verify.mjs` decides. It checks facts, not wording: invented numbers, technologies, proper nouns,
+   unknown source ids and private links block a document; free paraphrasing does not, because a legitimate
+   rewrite can share no words with its source. A flagged document is still stored, marked `verify_ok = 0`, and
+   the UI shows the violations as "fix before sending" — never silently pass a flagged draft as ready. The
+   applicant still reads every draft.
 2. **Never auto-submit anything.** No POST to a job board, no form fills, no account actions. Generate documents;
    the user applies manually and the app records the status.
 3. **Polite fetching.** One request at a time per source, >= 1.2s between requests, cache job descriptions in the
