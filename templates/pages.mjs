@@ -141,8 +141,19 @@ ${recruiters.map((r) => `<tr>
 </tbody></table></div>`;
 }
 
-export function profilePage({ profile, ai }) {
+export function profilePage({ profile, ai, fields = [], titles = [] }) {
   const id = profile.identity;
+  const prefForm = `<form class="card" method="post" action="/profile/preferences">
+  <h2>What this app looks for</h2>
+  <p class="muted small">Applies from the next scan. Listings already stored are not re-checked.</p>
+  <label class="fieldrow">Job fields — a listing is kept when any of these appears in its title or classification
+    <textarea name="fields" rows="4" spellcheck="false">${esc(fields.join(", "))}</textarea>
+  </label>
+  <label class="fieldrow">Search terms — what the scanner asks each board for
+    <textarea name="titles" rows="4" spellcheck="false">${esc(titles.join(", "))}</textarea>
+  </label>
+  <button type="submit">Save and use on next scan</button>
+</form>`;
   return `<h1>Profile</h1>
 <p class="muted">This file is the only source of facts for every CV and cover letter. Edit <code>profile.json</code> to change it.</p>
 ${id.workRights ? "" : '<p class="warn">Work rights are not set. Cover letters will not mention them until you add <code>identity.workRights</code>.</p>'}
@@ -163,5 +174,6 @@ ${id.workRights ? "" : '<p class="warn">Work rights are not set. Cover letters w
 ${(profile.experience || []).map((e) => `<p><strong>${esc(e.title)}</strong> — ${esc(e.org)} <span class="muted small">${esc(e.start)} → ${esc(e.end || "present")} · ${e.bullets.length} bullets</span></p>`).join("")}
 </div>
 <div class="card"><h2>Target roles</h2><p>${(profile.preferences?.titles || []).map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</p></div>
+${prefForm}
 <form method="post" action="/rescore"><button type="submit">Re-score all jobs against this profile</button></form>`;
 }

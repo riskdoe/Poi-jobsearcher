@@ -64,7 +64,7 @@ const SOURCES = {
 };
 
 function parseArgs(argv) {
-  const a = { queries: DEFAULT_QUERIES, where: "All New Zealand", pages: 1, details: 40, dry: false, maxAgeDays: 45, sources: null };
+  const a = { queries: null, where: "All New Zealand", pages: 1, details: 40, dry: false, maxAgeDays: 45, sources: null };
   for (const arg of argv) {
     const [k, v] = arg.replace(/^--/, "").split("=");
     if (k === "dry") a.dry = true;
@@ -80,8 +80,10 @@ function parseArgs(argv) {
 
 /** One source at a time, so a broken board cannot take the others down with it. */
 export async function runScan(opts = {}, log = console.log) {
-  const { queries = DEFAULT_QUERIES, where = "All New Zealand", pages = 1, details = 40, dry = false, maxAgeDays = 45, sources } = opts;
+  const { where = "All New Zealand", pages = 1, details = 40, dry = false, maxAgeDays = 45, sources } = opts;
   const profile = loadProfile();
+  // One source of truth for search terms, whether the scan came from the CLI or the button.
+  const queries = opts.queries?.length ? opts.queries : (profile.preferences?.titles?.length ? profile.preferences.titles : DEFAULT_QUERIES);
   const wanted = sources || Object.keys(SOURCES);
   const chosen = wanted.filter((s) => SOURCES[s]?.configured());
   const skipped = wanted.filter((s) => !SOURCES[s]?.configured());
@@ -103,7 +105,7 @@ export async function runScan(opts = {}, log = console.log) {
       const kept = [];
       for (const job of found) {
         if (job.posted_at && job.posted_at < cutoff) continue;
-        const c = classify(job, { locations: profile.preferences?.locations });
+        const c = classify(job, { locations: profile.preferences?.locations, fields: profile.preferences?.fields });
         if (!c.is_it) continue;
         if (!c.is_local && !c.is_remote) continue;
         Object.assign(job, c, scoreJob(profile, { ...job, ...c }));

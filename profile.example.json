@@ -62,6 +62,13 @@
     "locations": ["Wellington", "Lower Hutt", "Upper Hutt", "Petone", "Porirua"],
     "remoteOk": true,
     "salaryFloor": null,
+    "fields": [
+      "information & communication technology", "information technology", "software",
+      "developer", "programmer", "engineer", "analyst", "tester", "qa", "web", "data",
+      "network", "systems", "security", "devops", "cloud",
+      "it support", "desktop support", "application support", "technical support",
+      "helpdesk", "help desk", "service desk"
+    ],
     "excludeTitles": ["Senior", "Lead", "Principal", "Architect", "Manager", "Head of", "Director"],
     "titles": [
       "Junior Developer", "Graduate Developer", "Software Developer", "Web Developer",

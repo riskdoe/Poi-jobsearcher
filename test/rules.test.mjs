@@ -46,6 +46,14 @@ test("locations from the profile widen the local area", () => {
   assert.equal(classify(job, { locations: ["Wairarapa"] }).is_local, true);
 });
 
+test("the profile's fields replace the built-in gate", () => {
+  const admin = { ...base, title: "Administration Officer", location: "Wellington", classification: "Administration & Office Support" };
+  assert.equal(classify(admin).is_it, false);
+  assert.equal(classify(admin, { fields: ["administration"] }).is_it, true);
+  // a field term is matched against the classification too, not just the title
+  assert.equal(classify({ ...base, title: "Coordinator", location: "Wellington", classification: "Information & Communication Technology" }).is_it, true);
+});
+
 test("remote arrangement counts anywhere in NZ", () => {
   const c = classify({ ...base, title: "Software Developer", location: "Auckland", work_arrangement: "Remote", description: "Work from home." });
   assert.equal(c.is_remote, true);

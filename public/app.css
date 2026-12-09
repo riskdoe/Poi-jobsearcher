@@ -78,6 +78,8 @@ hr { border:0; border-top:1px solid var(--line); margin:14px 0; }
 /* documents */
 .docbody { background:#fff; }
 .docbar { display:flex; gap:14px; align-items:center; padding:10px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; }
+.fieldrow { display:block; font-weight:600; margin:14px 0 0; }
+.fieldrow textarea { width:100%; margin-top:6px; font-weight:400; font-family:inherit; }
 .docbar .brand { margin-right:auto; font-size:17px; }
 .docbar { flex-wrap:wrap; row-gap:8px; }
 .docbar .docstatus { white-space:nowrap; }

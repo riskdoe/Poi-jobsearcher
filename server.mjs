@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
 import { ROOT, PORT } from "./lib/env.mjs";
+import { DEFAULT_FIELDS } from "./lib/rules.mjs";
 import { resolveProvider } from "./lib/llm.mjs";
 import * as store from "./lib/db.mjs";
 import { loadProfile, runScan } from "./scan.mjs";
@@ -143,7 +145,26 @@ const server = createServer(async (req, res) => {
       let ai;
       try { const p = resolveProvider(); ai = { label: p.label, model: p.model }; }
       catch (e) { ai = { label: "not configured", model: e.message }; }
-      return html(res, layout({ title: "Profile", body: profilePage({ profile, ai }), active: "/profile", msg, err }));
+      return html(res, layout({
+        title: "Profile",
+        body: profilePage({
+          profile,
+          ai,
+          fields: profile.preferences?.fields?.length ? profile.preferences.fields : DEFAULT_FIELDS,
+          titles: profile.preferences?.titles || [],
+        }),
+        active: "/profile", msg, err,
+      }));
+    }
+
+    if (req.method === "POST" && path === "/profile/preferences") {
+      const f = await readForm(req);
+      const list = (v) => String(v || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+      const fields = [...new Set(list(f.get("fields")).map((s) => s.toLowerCase()))];
+      const titles = [...new Set(list(f.get("titles")))];
+      const next = { ...profile, preferences: { ...profile.preferences, fields, titles } };
+      writeFileSync(ROOT + "/profile.json", JSON.stringify(next, null, 2) + "\n", "utf8");
+      return redirect(res, `/profile?msg=${encodeURIComponent(`Saved: ${fields.length} field terms, ${titles.length} search terms. Applies from the next scan.`)}`);
     }
 
     if (req.method === "GET" && /^\/doc\/\d+(\.txt)?$/.test(path)) {
