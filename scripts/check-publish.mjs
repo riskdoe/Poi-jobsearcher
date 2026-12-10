@@ -8,7 +8,7 @@ const IGNORED = [/^apikey\.txt$/, /^\.env$/, /^cvs\//, /^portfolio links\.txt$/]
 const PATTERNS = [
   { name: "OpenCode key", re: /\boc_sk_[A-Za-z0-9]{10,}/ },
   { name: "OpenAI-style key", re: /\bsk-[A-Za-z0-9]{20,}/ },
-  { name: "Trade Me secret", re: /TRADEME_CONSUMER_SECRET=\S+/ },
+  { name: "Trade Me secret", re: /TRADEME_CONSUMER_SECRET=(?!\.\.\.)\S+/ }, // "=..." in usage text is a placeholder
 ];
 
 const hits = [];

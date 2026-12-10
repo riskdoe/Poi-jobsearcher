@@ -270,3 +270,7 @@ test/                   node:test suites
 ```
 
 `AGENTS.md` describes the conventions and constraints for anyone (or any agent) changing the code.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
