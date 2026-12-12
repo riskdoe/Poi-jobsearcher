@@ -9,7 +9,8 @@ const schema = {
 const prompt = { system: "s", user: "u", schema, name: "reply" };
 
 test("the default provider is OpenCode Go and keeps its session header", () => {
-  const p = resolveProvider("opencode-go");
+  // Explicit overrides: CI has no key file, and this test is about the request shape.
+  const p = resolveProvider("opencode-go", { apiKey: "test-key", model: "test-model" });
   assert.equal(p.kind, "openai");
   assert.match(p.baseUrl, /opencode\.ai/);
   const req = buildRequest(p, prompt);
