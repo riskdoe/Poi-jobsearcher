@@ -41,6 +41,20 @@ npm test               # test suite
 
 Scanning, filtering and tracking all work without an AI key. Only document generation needs one.
 
+## Screenshots
+
+![Jobs list](docs/screenshots/jobs.png)
+*Jobs, filtered to entry-level roles in the Wellington region: score, location, pay and application status.*
+
+![Job detail](docs/screenshots/job.png)
+*Each listing shows why it scored what it scored, and one button that writes a CV and cover letter.*
+
+![Generated CV](docs/screenshots/cv.png)
+*A generated CV, ready to print. Contact details are placeholders in this screenshot.*
+
+![Stats](docs/screenshots/stats.png)
+*Application funnel, reply rates and scan health.*
+
 ## Sources
 
 | Source | How it works |

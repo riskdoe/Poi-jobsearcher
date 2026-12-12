@@ -53,7 +53,7 @@ export function jobPage({ job, app, docs, violations = [] }) {
   const letter = docs.find((d) => d.kind === "cover_letter");
   return `<article class="detail">
 <header>
-  <p class="muted"><a href="/">← Jobs</a> · ${esc(job.source)} · ${ago(job.posted_at)}</p>
+  <p class="muted"><a href="/">← Jobs</a> · ${[esc(job.source), ago(job.posted_at)].filter(Boolean).join(" · ")}</p>
   <h1>${esc(job.title)}</h1>
   <p class="sub big">${esc(job.company)} · ${esc(job.location || "")} ${arrTag(job)} ${job.salary ? "· " + esc(job.salary) : ""}</p>
   <p class="muted">${esc(job.classification || "")}</p>

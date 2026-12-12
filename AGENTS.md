@@ -9,6 +9,7 @@ Node 26, no framework, built-in `node:sqlite`, server-rendered HTML. Runs on thi
 - `node scan.mjs` — fetch, filter, score, store. Flags: `--dry`, `--pages=`, `--details=`, `--queries=a,b`, `--where=`, `--max-age=`
 - `node --test` — tests
 - `node scripts/dbcheck.mjs` / `node scripts/list.mjs` — inspect the database quickly
+- `node scripts/shots.mjs` — regenerate the README screenshots (needs the server running)
 - No build step, no bundler, no TypeScript. `playwright` is the only dependency worth adding, and only for
   Indeed/PDF. Anything else needs a stated reason the stdlib cannot do it.
 
