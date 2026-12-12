@@ -50,7 +50,7 @@ Scanning, filtering and tracking all work without an AI key. Only document gener
 *Each listing shows why it scored what it scored, and one button that writes a CV and cover letter.*
 
 ![Generated CV](docs/screenshots/cv.png)
-*A generated CV, ready to print. Contact details are placeholders in this screenshot.*
+*A generated CV, ready to print. Name, contact details and the current role are illustrative in this screenshot.*
 
 ![Stats](docs/screenshots/stats.png)
 *Application funnel, reply rates and scan health.*
