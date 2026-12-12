@@ -66,6 +66,9 @@ Scanning, filtering and tracking all work without an AI key. Only document gener
 
 Set `AI_MODEL` for anything other than OpenCode Go. `node scripts/llm-check.mjs` proves a provider with one call.
 
+**Only OpenCode Go has been tested against a live API.** The other five adapters are covered by tests on the request
+they build, not by real calls, so treat them as untested until `llm-check` passes with your key.
+
 ## Commands
 
 | Command | What it does |

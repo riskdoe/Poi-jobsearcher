@@ -97,6 +97,9 @@ One interface in `lib/llm.mjs`, six providers, three request shapes. `AI_PROVIDE
 - **gemini kind**: `POST {base}/models/{model}:generateContent?key=...` with `responseMimeType: application/json`
   and a converted `responseSchema` — upper-case types, `additionalProperties` stripped.
 
+Only OpenCode Go has been exercised against a live API. The other adapters are verified by unit tests on the
+request they build, so a live call is the only proof; `scripts/llm-check.mjs` is that call.
+
 OpenCode Go specifics: use `https://opencode.ai/inference/go/openai/v1` (the non-`/go` base bills from balance and
 returns 402), send `x-opencode-session` or the API returns `MissingSessionID`, and `ZEN_API_KEY` also falls back to
 `apikey.txt`. Model is env-driven, never hardcoded. One call per job returns both the CV and the letter, so they
