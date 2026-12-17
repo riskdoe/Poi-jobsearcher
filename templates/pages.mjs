@@ -85,8 +85,17 @@ export function jobPage({ job, app, docs, violations = [] }) {
 </section>
 <section class="card">
   <h2>Job description</h2>
-  <pre class="jd">${esc(job.description || "No full description captured yet. Run a scan again or open the original ad.")}</pre>
-  <p><a class="btn" href="${esc(job.url)}" target="_blank" rel="noopener">Apply on ${esc(job.source)}</a></p>
+  ${job.description
+    ? `<pre class="jd">${esc(job.description)}</pre>`
+    : '<p class="muted">No full description was captured for this listing. Open the ad, copy the description, and paste it below so scoring and document generation can use it.</p>'}
+  <p><a class="btn" href="${esc(job.url)}" target="_blank" rel="noopener">Open on ${esc(job.source)}</a></p>
+  <details class="paste" ${job.description ? "" : "open"}>
+    <summary>${job.description ? "Edit or replace the description" : "Paste the description"}</summary>
+    <form method="post" action="/job/${encodeURIComponent(job.id)}/description">
+      <textarea name="description" rows="10" placeholder="Copy the description from the ad and paste it here">${esc(job.description || "")}</textarea>
+      <button type="submit">Save description</button>
+    </form>
+  </details>
 </section>
 </article>`;
 }

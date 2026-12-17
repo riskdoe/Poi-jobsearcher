@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { ROOT } from "./lib/env.mjs";
-import { searchSeek, searchSeekHtml, fetchSeekAd, sleep } from "./lib/sources/seek.mjs";
+import { searchSeek, searchSeekHtml, searchSeekWithBrowser, fetchSeekAd, sleep } from "./lib/sources/seek.mjs";
 import { collectTradeMe, fetchTradeMeListing, trademeConfigured } from "./lib/sources/trademe.mjs";
 import { collectLinkedIn, fetchLinkedInDescription } from "./lib/sources/linkedin.mjs";
 import { seekJob } from "./lib/normalise.mjs";
@@ -22,8 +22,15 @@ const SOURCES = {
     detail: (job) => fetchSeekAd(job.url),
     async collect({ queries, where, pages }, log) {
       const found = new Map();
+      const add = (items) => {
+        for (const item of items) {
+          const job = seekJob(item);
+          if (!found.has(job.id)) found.set(job.id, job);
+        }
+      };
       let mode = "api";
-      for (const q of queries) {
+      for (let qi = 0; qi < queries.length; qi++) {
+        const q = queries[qi];
         let result;
         if (mode === "api") {
           try {
@@ -36,18 +43,32 @@ const SOURCES = {
           }
         }
         // The JSON API returns 100 per query; an HTML page holds 32, so take three pages to match it.
-        if (mode === "html") result = await searchSeekHtml({ keywords: q, where, pages: Math.max(pages, 3) });
-        for (const item of result.items) {
-          const job = seekJob(item);
-          if (!found.has(job.id)) found.set(job.id, job);
+        if (mode === "html") {
+          try {
+            result = await searchSeekHtml({ keywords: q, where, pages: Math.max(pages, 3) });
+          } catch (e) {
+            if (/blocked by Cloudflare/.test(e.message)) {
+              mode = "human";
+              log("  seek HTML pages are behind a Cloudflare check");
+            } else throw e;
+          }
         }
+        if (mode === "human") {
+          // Human-in-the-loop: a visible Chrome window opens, the person clears the check once, and
+          // the remaining queries run in that browser session.
+          const rest = queries.slice(qi);
+          log("  opening a Chrome window for the Cloudflare check; the scan continues once it passes");
+          add(await searchSeekWithBrowser({ queries: rest, where, pages: Math.max(pages, 3), log }));
+          log(`  seek ${rest.length} queries via browser`);
+          break;
+        }
+        add(result.items);
         log(`  seek ${q.padEnd(24)} ${String(result.items.length).padStart(4)} ${mode === "api" ? "of " + result.total : "cards (html)"}`);
         await sleep(1200);
       }
       return [...found.values()];
     },
-  },
-  trademe: {
+  },  trademe: {
     configured: trademeConfigured,
     detail: (job) => fetchTradeMeListing(job.source_id),
     collect: (args, log) => collectTradeMe(args, log),

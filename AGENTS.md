@@ -51,6 +51,12 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
   with a browser UA and `Referer: https://www.seek.co.nz/`. Normal `fetch` works. `1` on-site, `2` hybrid,
   `3` remote. Fields: `totalCount`, `data[].{id,title,advertiser.description,locations[].label,workTypes[],workArrangements.displayText,salaryLabel,listingDate,teaser,bulletPoints[]}`.
   Paginate with `page`; `pagesize` 100 works.
+- **SEEK Cloudflare** — the API answers 403 "Attention Required" and, when the challenge level rises, so do
+  the HTML pages ("Just a moment..."). Neither curl nor headless Chrome gets through; a person clicking Turnstile
+  in a visible Chrome does. `searchSeekWithBrowser` opens a headed persistent Chrome (`data/seek-profile`) and
+  waits `SEEK_CHALLENGE_TIMEOUT` seconds (default 240) for the human, then parses the pages. On Linux without
+  `DISPLAY` (the CT) it throws a clear message instead. Scan order: API → curl HTML (HTTP/1.1 + browser headers)
+  → human browser.
 - **SEEK ad page** — `https://nz.seek.com/job/<id>`. **Node's fetch gets 403** (TLS fingerprint); `curl.exe`
   gets 200. `fetchSeekAd` therefore shells out to curl, with a fetch fallback. The ad body lives in the element
   carrying `data-automation="jobAdDetails"`; `extractSeekAd` pulls it out and strips tags. No JSON-LD JobPosting.

@@ -106,6 +106,19 @@ const server = createServer(async (req, res) => {
       }
     }
 
+    if (req.method === "POST" && /^\/job\/[^/]+\/description$/.test(path)) {
+      const id = decodeURIComponent(path.split("/")[2]);
+      const f = await readForm(req);
+      const text = String(f.get("description") || "").trim();
+      const job = store.getJob(id);
+      if (!job) return redirect(res, "/");
+      if (!text) return redirect(res, `/job/${encodeURIComponent(id)}?err=${encodeURIComponent("Nothing to save - the description was empty")}`);
+      store.saveDescription(id, text);
+      const s = scoreJob(profile, { ...job, description: text });
+      store.setScore(id, s.score, s.matched, s.gaps);
+      return redirect(res, `/job/${encodeURIComponent(id)}?msg=${encodeURIComponent("Description saved and score updated")}`);
+    }
+
     if (req.method === "POST" && /^\/job\/[^/]+\/application$/.test(path)) {
       const id = decodeURIComponent(path.split("/")[2]);
       const f = await readForm(req);
