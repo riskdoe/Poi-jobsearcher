@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { ROOT } from "./lib/env.mjs";
-import { searchSeek, fetchSeekAd, sleep } from "./lib/sources/seek.mjs";
+import { searchSeek, searchSeekHtml, fetchSeekAd, sleep } from "./lib/sources/seek.mjs";
 import { collectTradeMe, fetchTradeMeListing, trademeConfigured } from "./lib/sources/trademe.mjs";
 import { collectLinkedIn, fetchLinkedInDescription } from "./lib/sources/linkedin.mjs";
 import { seekJob } from "./lib/normalise.mjs";
@@ -22,13 +22,25 @@ const SOURCES = {
     detail: (job) => fetchSeekAd(job.url),
     async collect({ queries, where, pages }, log) {
       const found = new Map();
+      let mode = "api";
       for (const q of queries) {
-        const { items, total } = await searchSeek({ keywords: q, where, pages });
-        for (const item of items) {
+        let result;
+        if (mode === "api") {
+          try {
+            result = await searchSeek({ keywords: q, where, pages });
+          } catch (e) {
+            if (/HTTP (403|429)/.test(e.message)) {
+              mode = "html";
+              log("  seek search API blocked, switching to the HTML search pages");
+            } else throw e;
+          }
+        }
+        if (mode === "html") result = await searchSeekHtml({ keywords: q, where, pages });
+        for (const item of result.items) {
           const job = seekJob(item);
           if (!found.has(job.id)) found.set(job.id, job);
         }
-        log(`  seek ${q.padEnd(24)} ${String(items.length).padStart(4)} of ${total}`);
+        log(`  seek ${q.padEnd(24)} ${String(result.items.length).padStart(4)} ${mode === "api" ? "of " + result.total : "cards (html)"}`);
         await sleep(1200);
       }
       return [...found.values()];

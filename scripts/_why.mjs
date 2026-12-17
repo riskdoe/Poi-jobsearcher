@@ -1,0 +1,11 @@
+import { execFileSync } from "node:child_process";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+const html = execFileSync("curl.exe", ["-sL", "--compressed", "-A", UA, "https://nz.seek.com/job/96494154"], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+const i = html.indexOf("job-detail-location");
+console.log("around location:", html.slice(i - 120, i + 420).replace(/\s+/g, " "));
+const j = html.indexOf("job-detail-work-type");
+console.log("around worktype:", html.slice(j - 60, j + 260).replace(/\s+/g, " "));
+const loc = html.match(/"locationLabel"\s*:\s*"([^"]+)"/);
+console.log("json locationLabel:", loc ? loc[1] : "none");
+const areas = [...html.matchAll(/"areaLabel"\s*:\s*"([^"]+)"/g)].map((m) => m[1]);
+console.log("areaLabel:", [...new Set(areas)].join(" | "));
