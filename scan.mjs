@@ -35,7 +35,8 @@ const SOURCES = {
             } else throw e;
           }
         }
-        if (mode === "html") result = await searchSeekHtml({ keywords: q, where, pages });
+        // The JSON API returns 100 per query; an HTML page holds 32, so take three pages to match it.
+        if (mode === "html") result = await searchSeekHtml({ keywords: q, where, pages: Math.max(pages, 3) });
         for (const item of result.items) {
           const job = seekJob(item);
           if (!found.has(job.id)) found.set(job.id, job);
