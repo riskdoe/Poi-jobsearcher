@@ -24,12 +24,16 @@ export function layout({ title, body, active = "/", msg = "", err = "" }) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${FAVICON}
 <title>${esc(title)} — jobsearcher</title>
+<script src="/public/theme.js"></script>
 <link rel="stylesheet" href="/public/app.css">
 </head><body>
 <header class="top">
   ${brand()}
   <nav>${NAV.map(([href, label]) => `<a href="${href}"${href === active ? ' class="on"' : ""}>${label}</a>`).join("")}</nav>
-  <form method="post" action="/scan"><button class="ghost" type="submit">Scan now</button></form>
+  <div class="top-actions">
+    <form method="post" action="/scan"><button class="ghost" type="submit">Scan now</button></form>
+    <button type="button" class="theme-toggle" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode"><span class="theme-knob"></span></button>
+  </div>
 </header>
 ${msg ? `<p class="flash ok">${esc(msg)}</p>` : ""}
 ${err ? `<p class="flash bad">${esc(err)}</p>` : ""}

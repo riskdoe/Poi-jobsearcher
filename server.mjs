@@ -69,6 +69,7 @@ const server = createServer(async (req, res) => {
       try {
         const body = await readFile(ROOT + "/public/" + name);
         const type = name.endsWith(".css") ? "text/css; charset=utf-8"
+          : name.endsWith(".js") ? "text/javascript; charset=utf-8"
           : name.endsWith(".svg") ? "image/svg+xml"
           : "application/octet-stream";
         res.writeHead(200, { "Content-Type": type, "Cache-Control": "public, max-age=3600" });
