@@ -2,6 +2,11 @@ import { esc } from "./layout.mjs";
 
 const STATUSES = ["saved", "applied", "screening", "interview", "offer", "rejected", "withdrawn", "no_reply"];
 
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 export const ago = (iso) => {
   if (!iso) return "";
   const d = Math.round((Date.now() - new Date(iso).getTime()) / 864e5);
@@ -68,9 +73,9 @@ export function jobPage({ job, app, docs, violations = [] }) {
   </div>
   <div class="card">
     <h2>Application</h2>
-    <form method="post" action="/job/${encodeURIComponent(job.id)}/application">
+    <form class="appform" method="post" action="/job/${encodeURIComponent(job.id)}/application">
       <select name="status">${STATUSES.map((s) => `<option value="${s}"${app?.status === s ? " selected" : ""}>${s}</option>`).join("")}</select>
-      <input type="date" name="nextActionAt" value="${esc((app?.next_action_at || "").slice(0, 10))}">
+      <input type="date" name="nextActionAt" value="${esc((app?.next_action_at || "").slice(0, 10) || today())}">
       <textarea name="notes" rows="3" placeholder="Notes, recruiter name, interview time">${esc(app?.notes || "")}</textarea>
       <button type="submit">Save status</button>
     </form>
