@@ -186,3 +186,64 @@ ${(profile.experience || []).map((e) => `<p><strong>${esc(e.title)}</strong> —
 ${prefForm}
 <form method="post" action="/rescore"><button type="submit">Re-score all jobs against this profile</button></form>`;
 }
+
+export function scanPage() {
+  return `<section class="bar">
+  <h1>Scan</h1>
+  <p class="muted" id="scan-summary">Starting…</p>
+</section>
+<div id="challenge" class="card" hidden>
+  <h2>SEEK needs a human</h2>
+  <p class="muted small">Click the "Verify you are human" checkbox in the window below. The scan carries on by itself once it passes.</p>
+  <div class="challenge-wrap"><img id="challenge-img" alt="Cloudflare verification window" draggable="false"></div>
+  <p><button type="button" id="challenge-reload" class="ghost">Reload page</button></p>
+</div>
+<pre id="scan-log" class="jd scanlog"></pre>
+<p><a class="btn" href="/">Back to jobs</a></p>
+<script>
+(function () {
+  var logEl = document.getElementById("scan-log");
+  var summary = document.getElementById("scan-summary");
+  var box = document.getElementById("challenge");
+  var img = document.getElementById("challenge-img");
+  var frameTimer = null, clickTimer = null;
+
+  function startFrames() {
+    if (frameTimer) return;
+    (function tick() {
+      img.src = "/api/scan/frame?t=" + Date.now();
+      frameTimer = setTimeout(tick, 900);
+    })();
+  }
+  function stopFrames() { clearTimeout(frameTimer); frameTimer = null; }
+
+  img.addEventListener("click", function (ev) {
+    if (!img.naturalWidth) return;
+    var r = img.getBoundingClientRect();
+    var x = Math.round((ev.clientX - r.left) * (img.naturalWidth / r.width));
+    var y = Math.round((ev.clientY - r.top) * (img.naturalHeight / r.height));
+    clearTimeout(clickTimer);
+    clickTimer = setTimeout(function () {
+      fetch("/api/scan/click", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ x: x, y: y }) });
+    }, 250);
+  });
+
+  document.getElementById("challenge-reload").addEventListener("click", function () {
+    fetch("/api/scan/reload", { method: "POST" });
+  });
+
+  function refresh() {
+    fetch("/api/scan/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) {
+      logEl.textContent = (s.lines || []).map(function (l) { return l.text; }).join("\\n") || "Starting…";
+      logEl.scrollTop = logEl.scrollHeight;
+      if (s.running) summary.textContent = "Scanning…";
+      else if (s.error) summary.textContent = "Failed: " + s.error;
+      else if (s.summary) summary.textContent = "Done: fetched " + s.summary.fetched + ", kept " + s.summary.kept + ", new " + s.summary.added;
+      if (s.challenge) { box.hidden = false; startFrames(); } else { box.hidden = true; stopFrames(); }
+      if (s.running || s.challenge) setTimeout(refresh, 1000);
+    }).catch(function () { setTimeout(refresh, 1500); });
+  }
+  refresh();
+})();
+</script>`;
+}

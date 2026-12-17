@@ -52,11 +52,15 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
   `3` remote. Fields: `totalCount`, `data[].{id,title,advertiser.description,locations[].label,workTypes[],workArrangements.displayText,salaryLabel,listingDate,teaser,bulletPoints[]}`.
   Paginate with `page`; `pagesize` 100 works.
 - **SEEK Cloudflare** — the API answers 403 "Attention Required" and, when the challenge level rises, so do
-  the HTML pages ("Just a moment..."). Neither curl nor headless Chrome gets through; a person clicking Turnstile
-  in a visible Chrome does. `searchSeekWithBrowser` opens a headed persistent Chrome (`data/seek-profile`) and
-  waits `SEEK_CHALLENGE_TIMEOUT` seconds (default 240) for the human, then parses the pages. On Linux without
-  `DISPLAY` (the CT) it throws a clear message instead. Scan order: API → curl HTML (HTTP/1.1 + browser headers)
-  → human browser.
+  the HTML pages ("Just a moment..."). Neither curl nor Playwright-launched Chrome gets through reliably; a real
+  Chrome (spawned directly with `--remote-debugging-port`, no automation flags) does. `lib/seek-challenge.mjs`
+  owns that Chrome plus, on Linux without `DISPLAY`, an `Xvfb :99`; `searchSeekWithBrowser` drives it over CDP
+  and calls `setChallenge(page)` while a check is up. The scan page (`/scan`) polls `/api/scan/status`, streams
+  `/api/scan/frame` (JPEG screenshots) and posts clicks to `/api/scan/click`, which forwards to
+  `page.mouse.click(x, y)`. Profile: `data/seek-profile`; wait: `SEEK_CHALLENGE_TIMEOUT` seconds (default 240).
+  Scan order: API → curl HTML (HTTP/1.1 + browser headers) → human browser.
+- **Scan state** — `lib/scan-state.mjs` runs `runScan` in the background and keeps lines/summary/challenge for
+  `/api/scan/status`. `POST /scan` starts it and redirects to `/scan`; one scan at a time.
 - **SEEK ad page** — `https://nz.seek.com/job/<id>`. **Node's fetch gets 403** (TLS fingerprint); `curl.exe`
   gets 200. `fetchSeekAd` therefore shells out to curl, with a fetch fallback. The ad body lives in the element
   carrying `data-automation="jobAdDetails"`; `extractSeekAd` pulls it out and strips tags. No JSON-LD JobPosting.

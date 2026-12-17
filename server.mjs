@@ -5,7 +5,9 @@ import { ROOT, PORT } from "./lib/env.mjs";
 import { DEFAULT_FIELDS } from "./lib/rules.mjs";
 import { resolveProvider } from "./lib/llm.mjs";
 import * as store from "./lib/db.mjs";
-import { loadProfile, runScan } from "./scan.mjs";
+import { loadProfile } from "./scan.mjs";
+import { startScan, scanStatus } from "./lib/scan-state.mjs";
+import { challengeScreenshot, clickChallenge, reloadChallenge } from "./lib/seek-challenge.mjs";
 import { buildDocuments } from "./lib/docs/build.mjs";
 import { verifyDocuments } from "./lib/docs/verify.mjs";
 import { renderCv, renderLetter } from "./lib/docs/render.mjs";
@@ -13,7 +15,7 @@ import { fetchSeekAd } from "./lib/sources/seek.mjs";
 import { scoreJob } from "./lib/score.mjs";
 import seedRecruiters from "./lib/recruiters.mjs";
 import { layout } from "./templates/layout.mjs";
-import { jobsPage, jobPage, pipelinePage, statsPage, recruitersPage, profilePage } from "./templates/pages.mjs";
+import { jobsPage, jobPage, pipelinePage, statsPage, recruitersPage, profilePage, scanPage } from "./templates/pages.mjs";
 import { docPage } from "./templates/doc.mjs";
 
 store.seedRecruiters(seedRecruiters);
@@ -21,10 +23,13 @@ store.seedRecruiters(seedRecruiters);
 const html = (res, body, status = 200) => { res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(body); };
 const redirect = (res, to) => { res.writeHead(303, { Location: to }); res.end(); };
 
-async function readForm(req) {
+async function readBody(req) {
   const chunks = [];
   for await (const c of req) chunks.push(c);
-  return new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+  return Buffer.concat(chunks).toString("utf8");
+}
+async function readForm(req) {
+  return new URLSearchParams(await readBody(req));
 }
 
 async function generateDocuments(jobId) {
@@ -191,12 +196,42 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && path === "/scan") {
+      startScan({ queries: (profile.preferences?.titles || []).slice(0, 5), details: 6 });
+      return redirect(res, "/scan");
+    }
+
+    if (req.method === "GET" && path === "/scan") {
+      return html(res, layout({ title: "Scan", body: scanPage(), active: "/", msg, err }));
+    }
+
+    if (req.method === "GET" && path === "/api/scan/status") {
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(JSON.stringify(scanStatus()));
+    }
+
+    if (req.method === "GET" && path === "/api/scan/frame") {
+      const jpeg = await challengeScreenshot();
+      if (!jpeg) { res.writeHead(404); return res.end("no challenge"); }
+      res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });
+      return res.end(jpeg);
+    }
+
+    if (req.method === "POST" && path === "/api/scan/click") {
       try {
-        const r = await runScan({ queries: (profile.preferences?.titles || []).slice(0, 5), details: 6 }, () => {});
-        return redirect(res, `/?msg=${encodeURIComponent(`Scanned: ${r.fetched} listings, ${r.kept} kept, ${r.added} new`)}`);
+        const { x, y } = JSON.parse((await readBody(req)) || "{}");
+        await clickChallenge(x, y);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ ok: true }));
       } catch (e) {
-        return redirect(res, `/?err=${encodeURIComponent("Scan failed: " + e.message)}`);
+        res.writeHead(400, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ ok: false, error: e.message }));
       }
+    }
+
+    if (req.method === "POST" && path === "/api/scan/reload") {
+      await reloadChallenge();
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ ok: true }));
     }
 
     if (req.method === "POST" && path === "/rescore") {
