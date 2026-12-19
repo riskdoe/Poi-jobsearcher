@@ -198,8 +198,8 @@ export function scanPage() {
   <p class="muted" id="scan-summary">Starting…</p>
 </section>
 <div id="challenge" class="card" hidden>
-  <h2>SEEK needs a human</h2>
-  <p class="muted small">Click the "Verify you are human" checkbox in the window below. The scan carries on by itself once it passes.</p>
+  <h2>A site needs a human check</h2>
+  <p class="muted small">Click the checkbox in the window below (SEEK or Indeed hit a Cloudflare check). The scan carries on by itself once it passes.</p>
   <div class="challenge-wrap"><img id="challenge-img" alt="Cloudflare verification window" draggable="false"></div>
   <p><button type="button" id="challenge-reload" class="ghost">Reload page</button></p>
 </div>

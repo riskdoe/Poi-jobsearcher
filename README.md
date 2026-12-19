@@ -108,9 +108,9 @@ pushing anywhere public. The app never applies to anything on your behalf.
 - Student Job Search hides the full ad behind a login, so those listings are scored from the summary.
 - Trade Me is written but untested against the live API until the application is approved.
 - No cross-source dedupe: the same job can appear twice.
-- SEEK sits behind Cloudflare. When it challenges, a scan opens a real Chrome on the machine running it and the
-  scan page shows that window live — click the checkbox in the page and the scan carries on. The server does this
-  headlessly under Xvfb; nothing to install on your side.
+- SEEK and Indeed sit behind Cloudflare. When either challenges, the scan page shows the Chrome window live — click
+  the checkbox in the page and the scan carries on. The server runs that browser headlessly under Xvfb; nothing
+  to install on your side.
 - Some listings arrive without a full description. Open the job, paste the ad text into **Paste the description**,
   and it is saved and re-scored.
 - Clicking **Scan now** opens a live scan page (progress lines, then a short summary). One scan runs at a time.
