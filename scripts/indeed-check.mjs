@@ -1,6 +1,6 @@
 import { openIndeed } from "../lib/sources/indeed.mjs";
 
-const session = await openIndeed({ headless: process.env.INDEED_HEADLESS !== "false" });
+const session = await openIndeed({ log: console.log });
 try {
   const jobs = await session.collect({ queries: ["developer"], where: "Wellington", pages: 1 }, console.log);
   console.log(`\ncollected ${jobs.length} unique cards`);

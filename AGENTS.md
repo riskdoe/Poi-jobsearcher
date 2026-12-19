@@ -51,14 +51,18 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
   with a browser UA and `Referer: https://www.seek.co.nz/`. Normal `fetch` works. `1` on-site, `2` hybrid,
   `3` remote. Fields: `totalCount`, `data[].{id,title,advertiser.description,locations[].label,workTypes[],workArrangements.displayText,salaryLabel,listingDate,teaser,bulletPoints[]}`.
   Paginate with `page`; `pagesize` 100 works.
+- **Cloudflare challenge browser (shared)** — a real Chrome spawned directly with `--remote-debugging-port` (no
+  automation flags) gets through where curl and Playwright-launched Chrome do not. `lib/browser-session.mjs` owns
+  it (`ensureBrowser({ profile, port })`, plus `Xvfb :99` on Linux without `DISPLAY`), the active `challenge` page,
+  and `challengeScreenshot` / `clickChallenge` / `reloadChallenge`. One browser at a time; asking for another
+  profile closes the current one. While a check is up the adapter calls `setChallenge(page)` and polls until the
+  page clears. The scan page (`/scan`) polls `/api/scan/status`, streams `/api/scan/frame` (JPEG screenshots) and
+  posts clicks to `/api/scan/click`, which forwards to `page.mouse.click(x, y)`. Never call `setViewportSize` on
+  the CDP page: the emulated viewport does not match the Xvfb window and clicks miss.
 - **SEEK Cloudflare** — the API answers 403 "Attention Required" and, when the challenge level rises, so do
-  the HTML pages ("Just a moment..."). Neither curl nor Playwright-launched Chrome gets through reliably; a real
-  Chrome (spawned directly with `--remote-debugging-port`, no automation flags) does. `lib/seek-challenge.mjs`
-  owns that Chrome plus, on Linux without `DISPLAY`, an `Xvfb :99`; `searchSeekWithBrowser` drives it over CDP
-  and calls `setChallenge(page)` while a check is up. The scan page (`/scan`) polls `/api/scan/status`, streams
-  `/api/scan/frame` (JPEG screenshots) and posts clicks to `/api/scan/click`, which forwards to
-  `page.mouse.click(x, y)`. Profile: `data/seek-profile`; wait: `SEEK_CHALLENGE_TIMEOUT` seconds (default 240).
-  Scan order: API → curl HTML (HTTP/1.1 + browser headers) → human browser.
+  the HTML pages ("Just a moment..."). `searchSeekWithBrowser` uses `ensureBrowser({ profile: "seek-profile",
+  port: 9333 })`, calls `setChallenge(page)` while a check is up, waits `SEEK_CHALLENGE_TIMEOUT` seconds (default
+  240). Scan order: API → curl HTML (HTTP/1.1 + browser headers) → human browser.
 - **Scan state** — `lib/scan-state.mjs` runs `runScan` in the background and keeps lines/summary/challenge for
   `/api/scan/status`. `POST /scan` starts it and redirects to `/scan`; one scan at a time.
 - **SEEK ad page** — `https://nz.seek.com/job/<id>`. **Node's fetch gets 403** (TLS fingerprint); `curl.exe`
@@ -70,10 +74,11 @@ board. `lib/normalise.mjs`, `lib/rules.mjs`, `lib/score.mjs` are pure functions 
   from `/v1/Listing/{id}.json` (`Body`). `TRADEME_BASE_URL` switches to `https://api.tmsandbox.co.nz`.
   `normaliseTradeMe` reads every field defensively because the shape is only loosely documented;
   `node scripts/trademe-check.mjs` prints a real response, so tighten field names from that rather than guessing.
-- **Indeed** — 403 to plain HTTP including `/m/jobs`, and 403 to Playwright's bundled Chromium. **A real Chrome
-  channel passes** (`launchPersistentContext`, `channel: "chrome"`, profile in `data/indeed-profile`), including
-  headless. Cloudflare sometimes returns "Additional Verification Required": retry once, then fail soft with the
-  `scripts/indeed-login.mjs` instruction — never throw out of the scan loop.
+- **Indeed** — 403 to plain HTTP including `/m/jobs`, and 403 to Playwright's bundled Chromium. It runs on the same
+  real-Chrome-over-CDP session as SEEK (`ensureBrowser({ profile: "indeed-profile", port: 9334 })`, no Playwright
+  launch). Cloudflare mostly challenges *detail* pages ("Just a moment..." / "Additional Verification Required"):
+  `waitPastChallenge` calls `setChallenge(page)` until the human clears it in the scan page, waits
+  `INDEED_CHALLENGE_TIMEOUT` seconds (default 240), then carries on; timeout fails only that job's description.
   The `window.mosaic` payloads carry no results, so extraction is DOM-based and selector-driven:
   `[data-jk]` cards, `[data-testid='company-name']`, `[data-testid='text-location']` (carries "Remote in ..." /
   "Hybrid work in ..."), salary from a `$` line in the card text, and `[data-testid='viewjob-job-content']` on

@@ -7,7 +7,7 @@ import { resolveProvider } from "./lib/llm.mjs";
 import * as store from "./lib/db.mjs";
 import { loadProfile } from "./scan.mjs";
 import { startScan, scanStatus } from "./lib/scan-state.mjs";
-import { challengeScreenshot, clickChallenge, reloadChallenge } from "./lib/seek-challenge.mjs";
+import { challengeScreenshot, clickChallenge, reloadChallenge } from "./lib/browser-session.mjs";
 import { buildDocuments } from "./lib/docs/build.mjs";
 import { verifyDocuments } from "./lib/docs/verify.mjs";
 import { renderCv, renderLetter } from "./lib/docs/render.mjs";
