@@ -145,6 +145,12 @@ const server = createServer(async (req, res) => {
       return redirect(res, "/pipeline");
     }
 
+    if (req.method === "POST" && /^\/application\/\d+\/remove$/.test(path)) {
+      const id = Number(path.split("/")[2]);
+      store.deleteApplication(id);
+      return redirect(res, `/pipeline?msg=${encodeURIComponent("Removed from the pipeline")}`);
+    }
+
     if (req.method === "GET" && path === "/pipeline") {
       const rows = store.listApplications();
       const counts = rows.reduce((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), {});

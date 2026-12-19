@@ -110,16 +110,20 @@ export function pipelinePage({ rows, counts }) {
   <h1>Pipeline</h1>
   <p class="muted">${Object.entries(counts).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")}</p>
 </section>
-${rows.length ? `<div class="tablewrap"><table class="jobs"><thead><tr><th>Status</th><th>Job</th><th>Notes</th><th>Next</th><th>CV</th></tr></thead><tbody>
-${rows.map((r) => `<tr>
+${rows.length ? `<div class="tablewrap"><table class="jobs"><thead><tr><th>Status</th><th>Job</th><th>Notes</th><th>Next</th><th>CV</th><th></th></tr></thead><tbody>
+${rows.map((r) => {
+  const expired = r.status === "saved" && !r.job_active;
+  return `<tr>
   <td><form class="inline" method="post" action="/application/${r.id}/status">
     <select name="status" onchange="this.form.submit()">${STATUSES.map((s) => `<option value="${s}"${r.status === s ? " selected" : ""}>${s}</option>`).join("")}</select>
   </form></td>
-  <td><a class="jobtitle" href="/job/${encodeURIComponent(r.job_id)}">${esc(r.title)}</a><div class="sub">${esc(r.company)} · ${esc(r.source)} · score ${r.score}</div></td>
+  <td><a class="jobtitle" href="/job/${encodeURIComponent(r.job_id)}">${esc(r.title)}</a><div class="sub">${esc(r.company)} · ${esc(r.source)} · score ${r.score}</div>${expired ? `<div class="small"><span class="tag expired">no longer listed</span> <span class="muted">dropped off ${esc(r.source)}</span></div>` : ""}</td>
   <td class="small">${esc(r.notes || "")}</td>
   <td class="small">${esc((r.next_action_at || "").slice(0, 10))}</td>
   <td>${r.cv_id ? `<a href="/doc/${r.cv_id}">open</a>` : "—"}</td>
-</tr>`).join("")}</tbody></table></div>` : '<p class="empty">Nothing tracked yet. Open a job and save a status.</p>'}`;
+  <td>${r.status === "saved" ? `<form class="inline" method="post" action="/application/${r.id}/remove" onsubmit="return confirm('Remove this saved job from the pipeline?')"><button class="ghost small" type="submit">Remove</button></form>` : ""}</td>
+</tr>`;
+}).join("")}</tbody></table></div>` : '<p class="empty">Nothing tracked yet. Open a job and save a status.</p>'}`;
 }
 
 export function statsPage({ s }) {
